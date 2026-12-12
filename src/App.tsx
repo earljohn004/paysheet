@@ -234,9 +234,11 @@ function ConfirmDialog(props: {
   onCancel: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const ok = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
+    ok.current?.focus()
   }, [])
   return (
     <dialog
@@ -254,7 +256,7 @@ function ConfirmDialog(props: {
         <button className="ghost-btn" onClick={props.onCancel}>
           Not now
         </button>
-        <button className="primary-btn" autoFocus onClick={props.onConfirm}>
+        <button className="primary-btn" ref={ok} onClick={props.onConfirm}>
           {props.confirm}
         </button>
       </div>
