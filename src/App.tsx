@@ -21,8 +21,9 @@ import {
 import type { Currency, Installment, MonthKey, SectionId, TrackerState } from './types'
 import { INSTALLMENT_ROW, SECTION_CURRENCY } from './types'
 
-const fmtSgd = (n: number) => 'S$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const fmtPhp = (n: number) => '₱' + n.toLocaleString('en-US', { maximumFractionDigits: 0 })
+const sign = (n: number) => (n < 0 ? '-' : '')
+const fmtSgd = (n: number) => sign(n) + 'S$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmtPhp = (n: number) => sign(Math.round(n)) + '₱' + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })
 const fmt = (n: number, c: Currency) => (c === 'SGD' ? fmtSgd(n) : fmtPhp(n))
 
 type View = 'month' | 'installments'
