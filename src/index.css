@@ -1,0 +1,490 @@
+:root {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2328;
+  background: #f4f5f7;
+  --line: #d0d4da;
+  --paid: #434343;
+  --paid-text: #d9d9d9;
+  --fixed: #20124d;
+  --other: #7f6000;
+  --sub: #f6c89b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  padding: 16px 20px 40px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: 14px;
+}
+
+.topbar h1 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.rate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rate label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.rate .num {
+  width: 90px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: #fff;
+  text-align: right;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tabs button {
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 6px 14px;
+  border-radius: 6px;
+}
+
+.tabs button.active {
+  background: #1f2328;
+  color: #fff;
+  border-color: #1f2328;
+}
+
+.muted {
+  color: #6b7280;
+}
+
+.small {
+  font-size: 12px;
+}
+
+button.ghost {
+  border: 1px dashed #9aa3ae;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: #374151;
+}
+
+button.primary {
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+button.icon {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+button.icon:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+button.icon.danger:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.sheet-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+table.sheet {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 14px;
+}
+
+.sheet col.c-band {
+  width: 22px;
+}
+
+.sheet col.c-label {
+  width: 240px;
+}
+
+.sheet col.c-val {
+  width: 120px;
+}
+
+.sheet th,
+.sheet td {
+  border: 1px solid var(--line);
+  padding: 0;
+  height: 34px;
+}
+
+.sheet thead th {
+  background: #fff;
+  font-weight: 500;
+  font-size: 16px;
+  padding: 6px 8px;
+}
+
+.sheet th.month {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sheet th.month button {
+  margin-left: 6px;
+}
+
+.sheet th.bank {
+  text-align: left;
+}
+
+.sheet th.bank span {
+  margin-right: 10px;
+}
+
+/* left label column stays visible while scrolling months */
+.sheet .label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.sheet td.band {
+  border: none;
+}
+
+.band.fixed {
+  background: var(--fixed);
+}
+
+.band.other {
+  background: var(--other);
+}
+
+.label.sum {
+  color: #fff;
+  font-weight: 700;
+  text-align: right;
+}
+
+.label.income {
+  background: #b45f06;
+}
+
+.label.expenses {
+  background: #5b0f00;
+}
+
+.label.net {
+  background: #274e13;
+}
+
+.label.pct {
+  background: #1c4587;
+}
+
+.label.pending {
+  background: #595959;
+}
+
+.cell {
+  text-align: center;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell.center {
+  text-align: center;
+}
+
+.sum-income {
+  background: #fce5cd;
+}
+
+.sum-expenses {
+  background: #f4cccc;
+}
+
+.sum-net {
+  background: #d9ead3;
+}
+
+.sum-net.neg {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.sum-pct {
+  background: #c9daf8;
+  font-size: 13px;
+}
+
+.sum-pending {
+  background: #f3f3f3;
+}
+
+.sum-income .num {
+  text-align: center;
+  font-size: 16px;
+}
+
+.sum-expenses,
+.sum-net {
+  font-size: 16px;
+}
+
+.label.group {
+  color: #fff;
+  font-size: 16px;
+  text-align: center;
+  font-weight: 500;
+}
+
+.label.group.fixed {
+  background: var(--fixed);
+}
+
+.label.group.other {
+  background: var(--other);
+}
+
+.group-val.fixed {
+  background: #d9d2e9;
+  font-weight: 600;
+}
+
+.group-val.other {
+  background: #ffe599;
+  font-weight: 600;
+}
+
+.label.sub {
+  background: var(--sub);
+  text-align: center;
+  font-weight: 500;
+}
+
+.colhead {
+  text-align: center;
+  font-weight: 500;
+}
+
+.label.item input,
+.sheet.inst input,
+.sheet.inst select {
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 6px 0;
+  outline: none;
+}
+
+.sheet.inst input,
+.sheet.inst select {
+  padding: 6px 8px;
+}
+
+.label-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label-edit button {
+  opacity: 0;
+}
+
+tr:hover .label-edit button {
+  opacity: 1;
+}
+
+.inst-label {
+  font-style: italic;
+  color: #4b5563;
+}
+
+.sheet .num {
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: center;
+  outline: none;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet input:focus {
+  box-shadow: inset 0 -2px 0 #2563eb;
+}
+
+.cell-inner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cell.na {
+  background: #000;
+  text-align: left;
+}
+
+.cell.paid {
+  background: var(--paid);
+  color: var(--paid-text);
+}
+
+.cell.na.paid {
+  background: #000;
+}
+
+.cell.paid .num {
+  color: var(--paid-text);
+}
+
+.computed {
+  color: #4b5563;
+}
+
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #9ca3af;
+  background: #fff;
+  padding: 0;
+}
+
+.dot.on {
+  background: #22c55e;
+  border-color: #22c55e;
+}
+
+.cell.na .dot {
+  border-color: #6b7280;
+  background: #000;
+}
+
+.cell.na .dot.on {
+  background: #22c55e;
+  border-color: #22c55e;
+}
+
+.label.total-sg {
+  background: #93c47d;
+}
+
+.total-sg-val {
+  background: #d9ead3;
+}
+
+.label.total {
+  background: #f9d978;
+}
+
+.total-val {
+  background: #fff2cc;
+}
+
+.label.adjust {
+  background: #6aa84f;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.adjust-val {
+  background: #d9ead3;
+}
+
+tr.addrow td {
+  border-left: none;
+  border-right: none;
+  height: 30px;
+}
+
+tr.addrow td.band {
+  border: none;
+}
+
+tr.addrow .label {
+  padding: 3px 8px;
+}
+
+tr.spacer td {
+  border: none;
+  height: 18px;
+  background: #fff;
+}
+
+.sheet.inst th {
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sheet.inst td {
+  padding: 0 4px;
+}
+
+.sheet.inst td.empty {
+  padding: 14px 8px;
+}
+
+.note {
+  padding: 8px 12px;
+  margin: 0;
+}
+
+footer {
+  margin-top: 14px;
+}
