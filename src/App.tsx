@@ -1,28 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
 import { SettingsView } from './Settings'
+import { diff, emptySnapshot, fromSnapshot, isEmpty, openRepository, toSnapshot, type PaysheetRepository } from './db'
 import { curSymbol, fmt, fmtPhp, fmtSgd } from './format'
 import {
   MONTH_NAMES,
   addMonths,
   cardInstallments,
   cardRows,
+  createMonth,
   currentKey,
-  ensureMonth,
   fromKey,
   groupOf,
   groupRowIds,
+  hasMonth,
   initialState,
   installmentPayment,
   installmentTotal,
+  isOpenMonth,
+  isPaid,
   keyLabel,
-  monthOverride,
+  monthRate,
   monthSummary,
   rowAmount,
+  setAmount,
+  setPaid,
   shortLabel,
+  syncOpenMonths,
   toKey,
   toSgd,
   uid,
+  visibleGroups,
+  visibleSections,
 } from './state'
 import type { Currency, Group, Installment, MonthKey, TrackerState } from './types'
 import { isVirtual } from './types'
@@ -32,33 +41,88 @@ type Filter = 'all' | 'pending' | 'paid'
 type RateStatus = 'loading' | 'live' | 'manual' | 'failed'
 export type Update = (fn: (d: TrackerState) => void) => void
 
+type SaveStatus = 'saved' | 'saving' | 'error'
+
 export default function App() {
-  const [s, setS] = useState<TrackerState>(initialState)
+  const [s, setS] = useState<TrackerState | null>(null)
+  const [loadError, setLoadError] = useState('')
   const [view, setView] = useState<View>('month')
   const [month, setMonth] = useState<MonthKey>(currentKey)
   const [rateStatus, setRateStatus] = useState<RateStatus>('loading')
+  const [ask, setAsk] = useState<MonthKey | null>(null)
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
+  const repo = useRef<PaysheetRepository | null>(null)
+  const saved = useRef(emptySnapshot())
+  const queue = useRef<Promise<void>>(Promise.resolve())
 
   const update: Update = (fn) =>
     setS((prev) => {
+      if (!prev) return prev
       const draft = structuredClone(prev)
       fn(draft)
+      syncOpenMonths(prev, draft)
       return draft
     })
 
+  /* Load once */
+  useEffect(() => {
+    let live = true
+    openRepository()
+      .then(async (r) => {
+        const snap = await r.load()
+        if (!live) return
+        repo.current = r
+        saved.current = snap
+        const state = fromSnapshot(snap) ?? initialState()
+        setS(state)
+        if (!hasMonth(state, currentKey())) setAsk(currentKey())
+      })
+      .catch((e) => setLoadError(String(e?.message ?? e)))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  /* Save every change */
+  useEffect(() => {
+    const r = repo.current
+    if (!s || !r) return
+    const next = toSnapshot(s)
+    const changes = diff(saved.current, next)
+    if (isEmpty(changes)) return
+    saved.current = next
+    setSaveStatus('saving')
+    queue.current = queue.current
+      .then(() => r.apply(changes))
+      .then(() => setSaveStatus('saved'))
+      .catch((e) => {
+        console.error(e)
+        setSaveStatus('error')
+      })
+  }, [s])
+
   const goTo = (key: MonthKey) => {
-    update((d) => ensureMonth(d, key))
     setMonth(key)
+    if (s && !hasMonth(s, key)) setAsk(key)
   }
 
-  const fetchRate = async () => {
+  const create = (key: MonthKey) => {
+    update((d) => createMonth(d, key))
+    setAsk(null)
+  }
+
+  /** Live rate: becomes the Settings rate, and the viewed month's rate when asked */
+  const fetchRate = async (forMonth?: MonthKey) => {
     setRateStatus('loading')
     try {
       const res = await fetch('https://open.er-api.com/v6/latest/SGD')
       const data = await res.json()
       const php = data?.rates?.PHP
       if (typeof php !== 'number') throw new Error('no rate')
+      const rate = Math.round(php * 10000) / 10000
       update((d) => {
-        d.rate = Math.round(php * 10000) / 10000
+        d.rate = rate
+        if (forMonth && d.months[forMonth]) d.months[forMonth].rate = rate
       })
       setRateStatus('live')
     } catch {
@@ -66,10 +130,19 @@ export default function App() {
     }
   }
 
+  const loaded = s !== null
   useEffect(() => {
-    fetchRate()
+    if (loaded) fetchRate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loaded])
+
+  if (!s) {
+    return (
+      <div className="app">
+        <p className="loading">{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -77,15 +150,17 @@ export default function App() {
         <div className="top-row">
           <h1>Paysheet</h1>
           <RateChip
-            rate={s.rate}
+            rate={view === 'settings' ? s.rate : monthRate(s, month)}
             status={rateStatus}
             onChange={(v) => {
               update((d) => {
-                d.rate = v
+                const m = view === 'settings' ? undefined : d.months[month]
+                if (m) m.rate = v
+                if (!m || isOpenMonth(month)) d.rate = v
               })
               setRateStatus('manual')
             }}
-            onLive={fetchRate}
+            onLive={() => fetchRate(view === 'settings' ? undefined : month)}
           />
         </div>
         <nav className="tabs" role="tablist">
@@ -104,20 +179,86 @@ export default function App() {
 
       {view !== 'settings' && <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />}
 
-      {view === 'month' && (
-        <MonthView
-          s={s}
-          month={month}
-          update={update}
-          openInstallments={() => setView('installments')}
-          openSettings={() => setView('settings')}
-        />
-      )}
+      {view === 'month' &&
+        (hasMonth(s, month) ? (
+          <MonthView
+            s={s}
+            month={month}
+            update={update}
+            openInstallments={() => setView('installments')}
+            openSettings={() => setView('settings')}
+          />
+        ) : (
+          <main>
+            <section className="card no-entry">
+              <strong>No entry for {keyLabel(month)} yet</strong>
+              <p className="muted small">
+                Creating it copies your bills from Settings, with their "Same every month" amounts, your income and
+                today's rate. Changes you make later in Settings won't touch it once the month is over.
+              </p>
+              <button className="primary-btn" onClick={() => create(month)}>
+                Create {keyLabel(month)}
+              </button>
+            </section>
+          </main>
+        ))}
       {view === 'installments' && <InstallmentsView s={s} month={month} update={update} />}
       {view === 'settings' && <SettingsView s={s} update={update} />}
 
-      <footer>Nothing is saved. A refresh starts over.</footer>
+      <footer>
+        {saveStatus === 'error'
+          ? "Couldn't save the last change."
+          : saveStatus === 'saving'
+            ? 'Saving…'
+            : 'Saved in this browser only. Nothing leaves your device.'}
+      </footer>
+
+      {ask && (
+        <ConfirmDialog
+          title={`Create a ${keyLabel(ask)} entry?`}
+          body={`${keyLabel(ask)} will get its own copy of your bills and amounts from Settings. Changing a bill later won't change months that are already over.`}
+          confirm="Create"
+          onConfirm={() => create(ask)}
+          onCancel={() => setAsk(null)}
+        />
+      )}
     </div>
+  )
+}
+
+function ConfirmDialog(props: {
+  title: string
+  body: string
+  confirm: string
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="confirm"
+      aria-labelledby="confirm-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        props.onCancel()
+      }}
+    >
+      <h2 id="confirm-title">{props.title}</h2>
+      <p className="muted">{props.body}</p>
+      <div className="confirm-actions">
+        <button className="ghost-btn" onClick={props.onCancel}>
+          Not now
+        </button>
+        <button className="primary-btn" autoFocus onClick={props.onConfirm}>
+          {props.confirm}
+        </button>
+      </div>
+    </dialog>
   )
 }
 
@@ -252,6 +393,7 @@ function MonthView(props: {
   const [filter, setFilter] = useState<Filter>('all')
   const m = s.months[month]
   const sum = monthSummary(s, month)
+  const shownGroups = visibleGroups(s, month)
   if (!m) return null
   const pctPaid = sum.bills > 0 ? Math.min(100, (sum.paid / sum.bills) * 100) : 0
 
@@ -267,8 +409,7 @@ function MonthView(props: {
               ariaLabel="Income in SGD"
               onChange={(v) =>
                 update((d) => {
-                  if (v === d.defaultIncome) delete d.months[month].income
-                  else d.months[month].income = v
+                  d.months[month].income = v
                 })
               }
             />
@@ -311,8 +452,8 @@ function MonthView(props: {
         </button>
       </div>
 
-      {s.sections.map((sec) => {
-        const groups = s.groups.filter((g) => g.sectionId === sec.id)
+      {visibleSections(s, month).map((sec) => {
+        const groups = shownGroups.filter((g) => g.sectionId === sec.id)
         const total = groups.reduce((a, g) => a + (sum.t[g.id]?.sgd ?? 0), 0)
         return (
           <section key={sec.id} className="group">
@@ -368,22 +509,18 @@ function GroupCard(props: {
 }) {
   const { s, month, group, update, filter } = props
   const cur = group.currency
-  const m = s.months[month]
   const ids = groupRowIds(s, month, group.id)
   const total = ids.reduce((a, id) => a + rowAmount(s, month, id), 0)
   const visible = ids.filter((id) => {
-    const paid = !!m.paid[id]
+    const paid = isPaid(s, month, id)
     if (filter === 'paid') return paid
     if (filter === 'pending') return !paid && rowAmount(s, month, id) !== 0
     return true
   })
 
-  const togglePaid = (id: string) =>
-    update((d) => {
-      d.months[month].paid[id] = !d.months[month].paid[id]
-    })
+  const togglePaid = (id: string) => update((d) => setPaid(d, month, id, !isPaid(s, month, id)))
 
-  const allPaid = ids.length > 0 && ids.every((id) => m.paid[id] || rowAmount(s, month, id) === 0)
+  const allPaid = ids.length > 0 && ids.every((id) => isPaid(s, month, id) || rowAmount(s, month, id) === 0)
 
   return (
     <div className="card section">
@@ -394,7 +531,7 @@ function GroupCard(props: {
         </div>
         <span className="section-total">
           {fmt(total, cur)}
-          {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', s.rate))}</small>}
+          {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', monthRate(s, month)))}</small>}
         </span>
       </div>
 
@@ -409,18 +546,18 @@ function GroupCard(props: {
           const row = s.rows.find((r) => r.id === id)
           const isCard = virtual || row?.mode === 'card'
           const amt = rowAmount(s, month, id)
-          const paid = !!m.paid[id]
+          const paid = isPaid(s, month, id)
           let note = ''
           if (virtual) note = 'Installments with no card'
           else if (row?.mode === 'card') {
             const n = cardInstallments(s, month, id).length
             note = n ? `${n} installment${n > 1 ? 's' : ''}` : 'No installments'
           } else if (row?.mode === 'fixed') {
-            const own = monthOverride(s, month, id)
-            note = own !== undefined && own !== row.defaultAmount ? 'Changed this month' : 'Every month'
+            note = amt !== row.defaultAmount ? 'Changed this month' : 'Every month'
           }
+          if (row?.archived) note = [note, 'removed from Settings'].filter(Boolean).join(', ')
           const status = paid ? 'Paid' : amt ? 'To pay' : 'No amount yet'
-          const sub = [status, note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', s.rate)) : '']
+          const sub = [status, note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', monthRate(s, month))) : '']
             .filter(Boolean)
             .join(' · ')
           return (
@@ -444,14 +581,7 @@ function GroupCard(props: {
                   <NumInput
                     value={amt}
                     ariaLabel={`${row?.label} amount`}
-                    onChange={(v) =>
-                      update((d) => {
-                        const r = d.rows.find((x) => x.id === id)
-                        const base = r?.mode === 'fixed' ? r.defaultAmount : 0
-                        if (v === base) delete d.months[month].amounts[id]
-                        else d.months[month].amounts[id] = v
-                      })
-                    }
+                    onChange={(v) => update((d) => setAmount(d, month, id, v))}
                   />
                 </label>
               )}
@@ -465,7 +595,7 @@ function GroupCard(props: {
           className="link small mark-all"
           onClick={() =>
             update((d) => {
-              for (const id of ids) if (rowAmount(s, month, id) !== 0) d.months[month].paid[id] = true
+              for (const id of ids) if (rowAmount(s, month, id) !== 0) setPaid(d, month, id, true)
             })
           }
         >

@@ -7,6 +7,8 @@ export type BillMode = 'monthly' | 'fixed' | 'card'
 export interface Section {
   id: string
   name: string
+  /** Removed in Settings but still used by past months */
+  archived?: boolean
 }
 
 /** A box of bills in one currency, like "Singapore" or "Philippines" */
@@ -15,6 +17,7 @@ export interface Group {
   name: string
   currency: Currency
   sectionId: string
+  archived?: boolean
 }
 
 export interface Row {
@@ -22,20 +25,35 @@ export interface Row {
   label: string
   groupId: string
   mode: BillMode
-  /** Used for every month when mode is "fixed", unless a month has its own amount */
+  /** Copied into each new month when mode is "fixed" */
   defaultAmount: number
+  archived?: boolean
 }
 
 /** "YYYY-MM" */
 export type MonthKey = string
 
+/** One bill's own amount and paid mark in one month */
+export interface MonthBill {
+  id: string
+  amount: number
+  /** Currency the amount was entered in */
+  currency: Currency
+  paid: boolean
+}
+
+/** A month entry. Created once (on confirm), then edited on its own. */
 export interface MonthData {
-  /** Amounts typed for this month only */
-  amounts: Record<string, number>
-  paid: Record<string, boolean>
-  /** Income typed for this month only; falls back to the default income */
-  income?: number
+  id: string
+  /** By bill (row) id. Only bills listed here show in this month. */
+  bills: Record<string, MonthBill>
+  income: number
   adjustment: number
+  /** 1 SGD in PHP for this month */
+  rate: number
+  /** Paid marks for installments that have no card */
+  otherPaid: Record<Currency, boolean>
+  createdAt: number
 }
 
 export interface Installment {
@@ -52,7 +70,8 @@ export interface Installment {
 }
 
 export interface TrackerState {
-  rate: number // 1 SGD = rate PHP
+  /** 1 SGD in PHP, copied into new months */
+  rate: number
   defaultIncome: number
   sections: Section[]
   groups: Group[]

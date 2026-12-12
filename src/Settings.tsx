@@ -19,7 +19,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { NumInput } from './NumInput'
 import type { Update } from './App'
 import { curSymbol } from './format'
-import { orderedGroups, uid } from './state'
+import { activeGroups, activeSections, removeBill, removeGroup, removeSection, uid } from './state'
 import type { BillMode, Currency, TrackerState } from './types'
 
 /* ---------------- A drag-and-drop list with fixed headings ---------------- */
@@ -108,11 +108,12 @@ const MODES: { value: BillMode; label: string }[] = [
 
 export function SettingsView({ s, update }: { s: TrackerState; update: Update }) {
   const sectionName = (id: string) => s.sections.find((x) => x.id === id)?.name ?? ''
-  const groups = orderedGroups(s)
+  const groups = activeGroups(s)
+  const sections = activeSections(s)
 
   /* Sections */
-  const sectionItems: FlatItem[] = s.sections.map((sec) => {
-    const used = s.groups.some((g) => g.sectionId === sec.id)
+  const sectionItems: FlatItem[] = sections.map((sec) => {
+    const used = groups.some((g) => g.sectionId === sec.id)
     return {
       id: sec.id,
       label: sec.name,
@@ -135,7 +136,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             disabled={used}
             title={used ? 'Move or remove its groups first' : 'Remove section'}
             aria-label={`Remove ${sec.name}`}
-            onClick={() => update((d) => void (d.sections = d.sections.filter((y) => y.id !== sec.id)))}
+            onClick={() => update((d) => removeSection(d, sec.id))}
           >
             🗑
           </button>
@@ -145,7 +146,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
   })
 
   /* Groups, under their section headings */
-  const groupItems: FlatItem[] = s.sections.flatMap((sec) => [
+  const groupItems: FlatItem[] = sections.flatMap((sec) => [
     {
       id: 'sec:' + sec.id,
       header: true,
@@ -166,10 +167,10 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         </div>
       ),
     },
-    ...s.groups
+    ...groups
       .filter((g) => g.sectionId === sec.id)
       .map<FlatItem>((g) => {
-        const used = s.rows.some((r) => r.groupId === g.id)
+        const used = s.rows.some((r) => r.groupId === g.id && !r.archived)
         return {
           id: g.id,
           label: g.name,
@@ -206,7 +207,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                 disabled={used}
                 title={used ? 'Move or remove its bills first' : 'Remove group'}
                 aria-label={`Remove ${g.name}`}
-                onClick={() => update((d) => void (d.groups = d.groups.filter((y) => y.id !== g.id)))}
+                onClick={() => update((d) => removeGroup(d, g.id))}
               >
                 🗑
               </button>
@@ -241,7 +242,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       ),
     },
     ...s.rows
-      .filter((r) => r.groupId === g.id)
+      .filter((r) => r.groupId === g.id && !r.archived)
       .map<FlatItem>((r) => ({
         id: r.id,
         label: r.label,
@@ -263,7 +264,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
               <button
                 className="icon-btn danger"
                 aria-label={`Remove ${r.label}`}
-                onClick={() => update((d) => void (d.rows = d.rows.filter((y) => y.id !== r.id)))}
+                onClick={() => update((d) => removeBill(d, r.id))}
               >
                 🗑
               </button>
@@ -332,7 +333,9 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
     <main className="settings">
       <section className="card set-card">
         <h2>Monthly income</h2>
-        <p className="muted small">Used for every month. You can still change a month on the Bills page.</p>
+        <p className="muted small">
+          Copied into each new month. This month and later ones follow it unless you changed them on the Bills page.
+        </p>
         <label className="amount wide">
           <span className="cur">S$</span>
           <NumInput
@@ -350,8 +353,9 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       <section className="card set-card">
         <h2>Bills</h2>
         <p className="muted small">
-          Hold ⠿ and drag to reorder. Drop a bill under another group to move it there. "Same every month" fills in
-          every month for you.
+          Hold ⠿ and drag to reorder. Drop a bill under another group to move it there. "Same every month" amounts
+          are copied into each new month. Changes here reach this month and later ones; months that are over keep
+          what they had.
         </p>
         <FlatSortable
           items={billItems}
@@ -359,12 +363,13 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             update((d) => {
               const placed = regroup(ids, 'grp:')
               const byId = new Map(d.rows.map((r) => [r.id, r]))
-              d.rows = placed.flatMap(({ id, parent }) => {
+              const moved = placed.flatMap(({ id, parent }) => {
                 const r = byId.get(id)
                 if (!r) return []
                 r.groupId = parent
                 return [r]
               })
+              d.rows = [...moved, ...d.rows.filter((r) => !moved.includes(r))]
             })
           }
         />
@@ -379,12 +384,13 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             update((d) => {
               const placed = regroup(ids, 'sec:')
               const byId = new Map(d.groups.map((g) => [g.id, g]))
-              d.groups = placed.flatMap(({ id, parent }) => {
+              const moved = placed.flatMap(({ id, parent }) => {
                 const g = byId.get(id)
                 if (!g) return []
                 g.sectionId = parent
                 return [g]
               })
+              d.groups = [...moved, ...d.groups.filter((g) => !moved.includes(g))]
             })
           }
         />
@@ -398,7 +404,8 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
           onMove={(ids) =>
             update((d) => {
               const byId = new Map(d.sections.map((x) => [x.id, x]))
-              d.sections = ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))
+              const moved = ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))
+              d.sections = [...moved, ...d.sections.filter((x) => !moved.includes(x))]
             })
           }
         />
