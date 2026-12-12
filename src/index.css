@@ -107,11 +107,31 @@ button {
 }
 
 .tabs button {
+  position: relative;
   flex: 1;
-  padding: 8px 10px;
+  min-width: 0;
+  padding: 8px 4px;
   border-radius: 8px;
   font-weight: 500;
   color: #4b5563;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+/* Count sits on the tab's top-right corner so the label stays in line with the other tabs */
+.tabs .badge {
+  position: absolute;
+  top: -6px;
+  right: -3px;
+  margin: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  line-height: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 0 0 2px #f2f3f6;
 }
 
 .tabs button[aria-selected='true'] {
