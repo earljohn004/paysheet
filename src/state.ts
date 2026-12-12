@@ -1,5 +1,5 @@
-import type { Currency, Installment, MonthData, MonthKey, Row, SectionId, TrackerState } from './types'
-import { INSTALLMENT_ROW, SECTION_CURRENCY } from './types'
+import type { BillMode, Currency, Group, Installment, MonthData, MonthKey, Row, Section, TrackerState } from './types'
+import { INSTALLMENT_ROW, isVirtual } from './types'
 
 let counter = 0
 export const uid = (p = 'id') => `${p}_${Date.now().toString(36)}_${(counter++).toString(36)}`
@@ -37,85 +37,153 @@ export const currentKey = () => {
   return toKey(d.getFullYear(), d.getMonth())
 }
 
-const SEED: Record<SectionId, string[]> = {
-  'fixed-sg': ['Singapore Rental', 'CC: DBS SG', 'CC: CITI', 'CC: SCB', 'CC: SCB Insurance', 'GIRO: Tax'],
-  'fixed-ph': [
-    'Recurring: Box Hill',
-    'Recurring: BYD Car',
-    'Recurring: Shoppee',
-    'Bills: Helper',
-    'Bills: BoxHill HelpMate',
-    'Bills: Boxhill HOA',
-    'Bills: Boxhill PLDT',
-    'Bills: Boxhill VECO',
-    'Allotment: Cebu',
-  ],
-  'other-sg': ['DBS Other Spending', 'HSBC Spending', 'SCB Other Spending'],
-  'other-ph': ['CC: Metrobank Mastercard'],
-}
 
-export const emptyMonth = (): MonthData => ({ amounts: {}, paid: {}, income: 0, adjustment: 0 })
+/** Row labels from your sheet. No amounts here: the page is public, you type them in. */
+type SeedBill = [string, BillMode]
+const SEED: { section: string; groups: { name: string; currency: Currency; bills: SeedBill[] }[] }[] = [
+  {
+    section: 'Fixed',
+    groups: [
+      {
+        name: 'Singapore',
+        currency: 'SGD',
+        bills: [
+          ['Singapore Rental', 'fixed'],
+          ['CC: DBS SG', 'card'],
+          ['CC: CITI', 'card'],
+          ['CC: SCB', 'card'],
+          ['CC: SCB Insurance', 'monthly'],
+          ['GIRO: Tax', 'monthly'],
+        ],
+      },
+      {
+        name: 'Philippines',
+        currency: 'PHP',
+        bills: [
+          ['Recurring: Box Hill', 'fixed'],
+          ['Recurring: BYD Car', 'fixed'],
+          ['Recurring: Shoppee', 'monthly'],
+          ['Bills: Helper', 'monthly'],
+          ['Bills: BoxHill HelpMate', 'monthly'],
+          ['Bills: Boxhill HOA', 'monthly'],
+          ['Bills: Boxhill PLDT', 'monthly'],
+          ['Bills: Boxhill VECO', 'monthly'],
+          ['Allotment: Cebu', 'monthly'],
+        ],
+      },
+    ],
+  },
+  {
+    section: 'Other spending',
+    groups: [
+      {
+        name: 'Singapore',
+        currency: 'SGD',
+        bills: [
+          ['DBS Other Spending', 'monthly'],
+          ['HSBC Spending', 'monthly'],
+          ['SCB Other Spending', 'monthly'],
+        ],
+      },
+      { name: 'Philippines', currency: 'PHP', bills: [['CC: Metrobank Mastercard', 'monthly']] },
+    ],
+  },
+]
 
-/** Amounts are intentionally empty: you type them in, and they reset on refresh. */
+export const emptyMonth = (): MonthData => ({ amounts: {}, paid: {}, adjustment: 0 })
+
 export function initialState(): TrackerState {
-  const rows: Row[] = (Object.keys(SEED) as SectionId[]).flatMap((section) =>
-    SEED[section].map((label) => ({ id: uid('r'), label, section })),
-  )
-  return { rate: 44, rows, months: { [currentKey()]: emptyMonth() }, installments: [] }
+  const sections: Section[] = []
+  const groups: Group[] = []
+  const rows: Row[] = []
+  for (const sec of SEED) {
+    const sectionId = uid('s')
+    sections.push({ id: sectionId, name: sec.section })
+    for (const g of sec.groups) {
+      const groupId = uid('g')
+      groups.push({ id: groupId, name: g.name, currency: g.currency, sectionId })
+      for (const [label, mode] of g.bills) rows.push({ id: uid('r'), label, groupId, mode, defaultAmount: 0 })
+    }
+  }
+  return { rate: 44, defaultIncome: 0, sections, groups, rows, months: { [currentKey()]: emptyMonth() }, installments: [] }
 }
 
-/**
- * Make sure a month exists. A new month copies the bill amounts and income from the nearest
- * earlier month that has data (like copying a column in a sheet), with everything set to pending.
- */
+/** Make sure a month exists. Bills set to "Same every month" fill in from Settings. */
 export function ensureMonth(s: TrackerState, key: MonthKey) {
-  if (s.months[key]) return
-  const earlier = Object.keys(s.months)
-    .filter((k) => k < key)
-    .sort()
-    .pop()
-  const src = earlier ? s.months[earlier] : undefined
-  s.months[key] = src
-    ? { amounts: { ...src.amounts }, paid: {}, income: src.income, adjustment: 0, copiedFrom: earlier }
-    : emptyMonth()
+  if (!s.months[key]) s.months[key] = emptyMonth()
 }
 
 export const toSgd = (amount: number, cur: Currency, rate: number) =>
   cur === 'SGD' ? amount : rate > 0 ? amount / rate : 0
 export const toPhp = (amount: number, cur: Currency, rate: number) => (cur === 'PHP' ? amount : amount * rate)
+export const convert = (amount: number, from: Currency, to: Currency, rate: number) =>
+  to === 'SGD' ? toSgd(amount, from, rate) : toPhp(amount, from, rate)
 
 export function installmentPayment(inst: Installment, key: MonthKey): number | null {
   const n = monthDiff(inst.start, key)
   return n >= 0 && n < inst.months ? n + 1 : null
 }
 
+/** Everything charged in a month in one currency (linked or not) */
 export function installmentTotal(s: TrackerState, key: MonthKey, cur: Currency) {
   return s.installments
     .filter((i) => i.currency === cur && installmentPayment(i, key) !== null)
     .reduce((sum, i) => sum + (i.monthly || 0), 0)
 }
 
-export function rowAmount(s: TrackerState, key: MonthKey, rowId: string): number {
-  if (rowId === INSTALLMENT_ROW.SGD) return installmentTotal(s, key, 'SGD')
-  if (rowId === INSTALLMENT_ROW.PHP) return installmentTotal(s, key, 'PHP')
-  return s.months[key]?.amounts[rowId] ?? 0
+export const cardRows = (s: TrackerState) => s.rows.filter((r) => r.mode === 'card')
+const isLinked = (s: TrackerState, i: Installment) => cardRows(s).some((r) => r.id === i.cardRowId)
+
+export const groupOf = (s: TrackerState, groupId: string) => s.groups.find((g) => g.id === groupId)
+
+/** Installments charged this month on one card bill */
+export function cardInstallments(s: TrackerState, key: MonthKey, rowId: string) {
+  return s.installments.filter((i) => i.cardRowId === rowId && installmentPayment(i, key) !== null && i.monthly)
 }
 
-/** Row ids in a section; the installment line sits in the fixed sections when it has an amount. */
-export function sectionRowIds(s: TrackerState, key: MonthKey, section: SectionId): string[] {
-  const ids = s.rows.filter((r) => r.section === section).map((r) => r.id)
-  if (section === 'fixed-sg' && installmentTotal(s, key, 'SGD')) ids.push(INSTALLMENT_ROW.SGD)
-  if (section === 'fixed-ph' && installmentTotal(s, key, 'PHP')) ids.push(INSTALLMENT_ROW.PHP)
+function unlinkedTotal(s: TrackerState, key: MonthKey, cur: Currency) {
+  return s.installments
+    .filter((i) => i.currency === cur && !isLinked(s, i) && installmentPayment(i, key) !== null)
+    .reduce((sum, i) => sum + (i.monthly || 0), 0)
+}
+
+/** The amount typed for this month only, if any */
+export const monthOverride = (s: TrackerState, key: MonthKey, rowId: string) => s.months[key]?.amounts[rowId]
+
+export function rowAmount(s: TrackerState, key: MonthKey, rowId: string): number {
+  if (rowId === INSTALLMENT_ROW.SGD) return unlinkedTotal(s, key, 'SGD')
+  if (rowId === INSTALLMENT_ROW.PHP) return unlinkedTotal(s, key, 'PHP')
+  const row = s.rows.find((r) => r.id === rowId)
+  if (!row) return 0
+  if (row.mode === 'card') {
+    const cur = groupOf(s, row.groupId)?.currency ?? 'SGD'
+    return cardInstallments(s, key, row.id).reduce((a, i) => a + convert(i.monthly, i.currency, cur, s.rate), 0)
+  }
+  const own = monthOverride(s, key, rowId)
+  if (own !== undefined) return own
+  return row.mode === 'fixed' ? row.defaultAmount || 0 : 0
+}
+
+/** Bill ids in a group, in order. Unlinked installments sit in the first group of their currency. */
+export function groupRowIds(s: TrackerState, key: MonthKey, groupId: string): string[] {
+  const g = groupOf(s, groupId)
+  const ids = s.rows.filter((r) => r.groupId === groupId).map((r) => r.id)
+  if (!g) return ids
+  const firstOfCur = orderedGroups(s).find((x) => x.currency === g.currency)
+  if (firstOfCur?.id === g.id && unlinkedTotal(s, key, g.currency)) ids.push(INSTALLMENT_ROW[g.currency])
   return ids
 }
 
-export function sectionTotals(s: TrackerState, key: MonthKey, section: SectionId) {
-  const cur = SECTION_CURRENCY[section]
-  const ids = sectionRowIds(s, key, section)
+/** Groups in the order they show: by section, then by their own order */
+export function orderedGroups(s: TrackerState) {
+  return s.sections.flatMap((sec) => s.groups.filter((g) => g.sectionId === sec.id))
+}
+
+export function groupTotals(s: TrackerState, key: MonthKey, groupId: string) {
+  const cur = groupOf(s, groupId)?.currency ?? 'SGD'
+  const ids = groupRowIds(s, key, groupId)
   const native = ids.reduce((sum, id) => sum + rowAmount(s, key, id), 0)
-  const paidNative = ids
-    .filter((id) => s.months[key]?.paid[id])
-    .reduce((sum, id) => sum + rowAmount(s, key, id), 0)
+  const paidNative = ids.filter((id) => s.months[key]?.paid[id]).reduce((sum, id) => sum + rowAmount(s, key, id), 0)
   return {
     native,
     sgd: toSgd(native, cur, s.rate),
@@ -125,22 +193,24 @@ export function sectionTotals(s: TrackerState, key: MonthKey, section: SectionId
   }
 }
 
-const ALL_SECTIONS: SectionId[] = ['fixed-sg', 'fixed-ph', 'other-sg', 'other-ph']
+export const monthIncome = (s: TrackerState, key: MonthKey) => s.months[key]?.income ?? s.defaultIncome
 
 export function monthSummary(s: TrackerState, key: MonthKey) {
-  const t = Object.fromEntries(ALL_SECTIONS.map((sec) => [sec, sectionTotals(s, key, sec)])) as Record<
-    SectionId,
-    ReturnType<typeof sectionTotals>
+  const groups = orderedGroups(s)
+  const t = Object.fromEntries(groups.map((g) => [g.id, groupTotals(s, key, g.id)])) as Record<
+    string,
+    ReturnType<typeof groupTotals>
   >
   const m = s.months[key] ?? emptyMonth()
-  const fixed = t['fixed-sg'].sgd + t['fixed-ph'].sgd
-  const other = t['other-sg'].sgd + t['other-ph'].sgd
-  const bills = fixed + other
+  const income = monthIncome(s, key)
+  const bills = groups.reduce((a, g) => a + t[g.id].sgd, 0)
   const expenses = bills + (m.adjustment || 0)
-  const net = (m.income || 0) - expenses
-  const pct = m.income ? net / m.income : 0
-  const paid = ALL_SECTIONS.reduce((a, sec) => a + t[sec].paidSgd, 0)
-  const count = ALL_SECTIONS.reduce((a, sec) => a + t[sec].count, 0)
-  const paidCount = ALL_SECTIONS.reduce((a, sec) => a + t[sec].paidCount, 0)
-  return { t, fixed, other, bills, expenses, net, pct, income: m.income, paid, count, paidCount }
+  const net = income - expenses
+  const pct = income ? net / income : 0
+  const paid = groups.reduce((a, g) => a + t[g.id].paidSgd, 0)
+  const count = groups.reduce((a, g) => a + t[g.id].count, 0)
+  const paidCount = groups.reduce((a, g) => a + t[g.id].paidCount, 0)
+  return { t, bills, expenses, net, pct, income, paid, count, paidCount }
 }
+
+export { isVirtual }

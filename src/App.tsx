@@ -1,35 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
+import { SettingsView } from './Settings'
+import { curSymbol, fmt, fmtPhp, fmtSgd } from './format'
 import {
   MONTH_NAMES,
   addMonths,
+  cardInstallments,
+  cardRows,
   currentKey,
   ensureMonth,
   fromKey,
+  groupOf,
+  groupRowIds,
   initialState,
   installmentPayment,
   installmentTotal,
   keyLabel,
+  monthOverride,
   monthSummary,
   rowAmount,
-  sectionRowIds,
   shortLabel,
   toKey,
   toSgd,
   uid,
 } from './state'
-import type { Currency, Installment, MonthKey, SectionId, TrackerState } from './types'
-import { INSTALLMENT_ROW, SECTION_CURRENCY } from './types'
+import type { Currency, Group, Installment, MonthKey, TrackerState } from './types'
+import { isVirtual } from './types'
 
-const sign = (n: number) => (n < 0 ? '-' : '')
-const fmtSgd = (n: number) => sign(n) + 'S$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const fmtPhp = (n: number) => sign(Math.round(n)) + '₱' + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })
-const fmt = (n: number, c: Currency) => (c === 'SGD' ? fmtSgd(n) : fmtPhp(n))
-
-type View = 'month' | 'installments'
+type View = 'month' | 'installments' | 'settings'
 type Filter = 'all' | 'pending' | 'paid'
 type RateStatus = 'loading' | 'live' | 'manual' | 'failed'
-type Update = (fn: (d: TrackerState) => void) => void
+export type Update = (fn: (d: TrackerState) => void) => void
 
 export default function App() {
   const [s, setS] = useState<TrackerState>(initialState)
@@ -95,16 +96,25 @@ export default function App() {
             Installments
             {s.installments.length > 0 && <span className="badge">{s.installments.length}</span>}
           </button>
+          <button role="tab" aria-selected={view === 'settings'} onClick={() => setView('settings')}>
+            Settings
+          </button>
         </nav>
       </header>
 
-      <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />
+      {view !== 'settings' && <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />}
 
-      {view === 'month' ? (
-        <MonthView s={s} month={month} update={update} openInstallments={() => setView('installments')} />
-      ) : (
-        <InstallmentsView s={s} month={month} update={update} />
+      {view === 'month' && (
+        <MonthView
+          s={s}
+          month={month}
+          update={update}
+          openInstallments={() => setView('installments')}
+          openSettings={() => setView('settings')}
+        />
       )}
+      {view === 'installments' && <InstallmentsView s={s} month={month} update={update} />}
+      {view === 'settings' && <SettingsView s={s} update={update} />}
 
       <footer>Nothing is saved. A refresh starts over.</footer>
     </div>
@@ -231,35 +241,19 @@ function MonthNav({ month, known, onChange }: { month: MonthKey; known: string[]
 
 /* ---------------- Month view ---------------- */
 
-const GROUPS: { title: string; sections: { id: SectionId; name: string }[] }[] = [
-  {
-    title: 'Fixed',
-    sections: [
-      { id: 'fixed-sg', name: 'Singapore' },
-      { id: 'fixed-ph', name: 'Philippines' },
-    ],
-  },
-  {
-    title: 'Other spending',
-    sections: [
-      { id: 'other-sg', name: 'Singapore' },
-      { id: 'other-ph', name: 'Philippines' },
-    ],
-  },
-]
-
-function MonthView(props: { s: TrackerState; month: MonthKey; update: Update; openInstallments: () => void }) {
+function MonthView(props: {
+  s: TrackerState
+  month: MonthKey
+  update: Update
+  openInstallments: () => void
+  openSettings: () => void
+}) {
   const { s, month, update } = props
   const [filter, setFilter] = useState<Filter>('all')
   const m = s.months[month]
   const sum = monthSummary(s, month)
   if (!m) return null
   const pctPaid = sum.bills > 0 ? Math.min(100, (sum.paid / sum.bills) * 100) : 0
-
-  const setMeta = (field: 'income' | 'adjustment', v: number) =>
-    update((d) => {
-      d.months[month][field] = v
-    })
 
   return (
     <main>
@@ -268,7 +262,16 @@ function MonthView(props: { s: TrackerState; month: MonthKey; update: Update; op
           <span className="stat-label">Income</span>
           <div className="stat-input">
             <span>S$</span>
-            <NumInput value={m.income} onChange={(v) => setMeta('income', v)} ariaLabel="Income in SGD" />
+            <NumInput
+              value={sum.income}
+              ariaLabel="Income in SGD"
+              onChange={(v) =>
+                update((d) => {
+                  if (v === d.defaultIncome) delete d.months[month].income
+                  else d.months[month].income = v
+                })
+              }
+            />
           </div>
         </div>
         <div className="card stat expenses">
@@ -288,67 +291,42 @@ function MonthView(props: { s: TrackerState; month: MonthKey; update: Update; op
           <strong>
             {sum.paidCount} of {sum.count} bills paid
           </strong>
-          <span className="muted">
-            {fmtSgd(sum.bills - sum.paid)} left to pay
-          </span>
+          <span className="muted">{fmtSgd(sum.bills - sum.paid)} left to pay</span>
         </div>
         <div className="bar" aria-hidden>
           <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
         </div>
       </section>
 
-      {m.copiedFrom && (
-        <div className="notice">
-          <span>
-            Amounts copied from {keyLabel(m.copiedFrom)}. Everything starts as to pay.
-          </span>
-          <button
-            className="link"
-            onClick={() =>
-              update((d) => {
-                d.months[month].amounts = {}
-                d.months[month].copiedFrom = undefined
-              })
-            }
-          >
-            Start empty
-          </button>
-          <button
-            className="link"
-            onClick={() =>
-              update((d) => {
-                d.months[month].copiedFrom = undefined
-              })
-            }
-          >
-            Keep
-          </button>
+      <div className="row-between filter-row">
+        <div className="segmented" role="radiogroup" aria-label="Show">
+          {(['all', 'pending', 'paid'] as Filter[]).map((f) => (
+            <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+              {f === 'all' ? 'All' : f === 'pending' ? 'To pay' : 'Paid'}
+            </button>
+          ))}
         </div>
-      )}
-
-      <div className="segmented" role="radiogroup" aria-label="Show">
-        {(['all', 'pending', 'paid'] as Filter[]).map((f) => (
-          <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'All' : f === 'pending' ? 'To pay' : 'Paid'}
-          </button>
-        ))}
+        <button className="link small" onClick={props.openSettings}>
+          Edit groups
+        </button>
       </div>
 
-      {GROUPS.map((g) => {
-        const groupTotal = g.sections.reduce((a, sec) => a + sum.t[sec.id].sgd, 0)
+      {s.sections.map((sec) => {
+        const groups = s.groups.filter((g) => g.sectionId === sec.id)
+        const total = groups.reduce((a, g) => a + (sum.t[g.id]?.sgd ?? 0), 0)
         return (
-          <section key={g.title} className="group">
+          <section key={sec.id} className="group">
             <div className="group-head">
-              <h2>{g.title}</h2>
-              <span className="group-total">{fmtSgd(groupTotal)}</span>
+              <h2>{sec.name}</h2>
+              <span className="group-total">{fmtSgd(total)}</span>
             </div>
-            {g.sections.map((sec) => (
-              <SectionCard
-                key={sec.id}
+            {groups.length === 0 && <p className="muted small">No groups yet. Add one in Settings.</p>}
+            {groups.map((g) => (
+              <GroupCard
+                key={g.id}
                 s={s}
                 month={month}
-                section={sec.id}
-                name={sec.name}
+                group={g}
                 filter={filter}
                 update={update}
                 openInstallments={props.openInstallments}
@@ -365,36 +343,40 @@ function MonthView(props: { s: TrackerState; month: MonthKey; update: Update; op
         </div>
         <div className="stat-input">
           <span>S$</span>
-          <NumInput value={m.adjustment} onChange={(v) => setMeta('adjustment', v)} ariaLabel="Adjustment in SGD" />
+          <NumInput
+            value={m.adjustment}
+            ariaLabel="Adjustment in SGD"
+            onChange={(v) =>
+              update((d) => {
+                d.months[month].adjustment = v
+              })
+            }
+          />
         </div>
       </section>
     </main>
   )
 }
 
-function SectionCard(props: {
+function GroupCard(props: {
   s: TrackerState
   month: MonthKey
-  section: SectionId
-  name: string
+  group: Group
   filter: Filter
   update: Update
   openInstallments: () => void
 }) {
-  const { s, month, section, update, filter } = props
-  const [editing, setEditing] = useState(false)
-  const cur = SECTION_CURRENCY[section]
+  const { s, month, group, update, filter } = props
+  const cur = group.currency
   const m = s.months[month]
-  const ids = sectionRowIds(s, month, section)
+  const ids = groupRowIds(s, month, group.id)
   const total = ids.reduce((a, id) => a + rowAmount(s, month, id), 0)
-  const visible = editing
-    ? ids
-    : ids.filter((id) => {
-        const paid = !!m.paid[id]
-        if (filter === 'paid') return paid
-        if (filter === 'pending') return !paid && rowAmount(s, month, id) !== 0
-        return true
-      })
+  const visible = ids.filter((id) => {
+    const paid = !!m.paid[id]
+    if (filter === 'paid') return paid
+    if (filter === 'pending') return !paid && rowAmount(s, month, id) !== 0
+    return true
+  })
 
   const togglePaid = (id: string) =>
     update((d) => {
@@ -407,131 +389,88 @@ function SectionCard(props: {
     <div className="card section">
       <div className="section-head">
         <div>
-          <span className="section-name">{props.name}</span>
+          <span className="section-name">{group.name}</span>
           <span className="cur-tag">{cur}</span>
         </div>
-        <div className="section-actions">
-          <span className="section-total">
-            {fmt(total, cur)}
-            {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', s.rate))}</small>}
-          </span>
-          <button
-            className={`icon-btn ${editing ? 'on' : ''}`}
-            aria-label={editing ? 'Done editing' : 'Edit items'}
-            title={editing ? 'Done' : 'Edit items'}
-            onClick={() => setEditing((e) => !e)}
-          >
-            {editing ? 'Done' : '✎'}
-          </button>
-        </div>
+        <span className="section-total">
+          {fmt(total, cur)}
+          {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', s.rate))}</small>}
+        </span>
       </div>
 
-      {visible.length === 0 && (
+      {ids.length === 0 && <p className="empty">No bills in this group yet.</p>}
+      {ids.length > 0 && visible.length === 0 && (
         <p className="empty">{filter === 'paid' ? 'Nothing paid here yet.' : 'All paid here.'}</p>
       )}
 
       <ul className="bills">
         {visible.map((id) => {
-          const isInst = id === INSTALLMENT_ROW.SGD || id === INSTALLMENT_ROW.PHP
+          const virtual = isVirtual(id)
           const row = s.rows.find((r) => r.id === id)
+          const isCard = virtual || row?.mode === 'card'
           const amt = rowAmount(s, month, id)
           const paid = !!m.paid[id]
+          let note = ''
+          if (virtual) note = 'Installments with no card'
+          else if (row?.mode === 'card') {
+            const n = cardInstallments(s, month, id).length
+            note = n ? `${n} installment${n > 1 ? 's' : ''}` : 'No installments'
+          } else if (row?.mode === 'fixed') {
+            const own = monthOverride(s, month, id)
+            note = own !== undefined && own !== row.defaultAmount ? 'Changed this month' : 'Every month'
+          }
+          const status = paid ? 'Paid' : amt ? 'To pay' : 'No amount yet'
+          const sub = [status, note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', s.rate)) : '']
+            .filter(Boolean)
+            .join(' · ')
           return (
-            <li key={id} className={`bill ${paid ? 'paid' : ''} ${editing ? 'editing' : ''}`}>
-              {editing && !isInst ? (
-                <>
-                  <input
-                    className="name-input"
-                    value={row?.label ?? ''}
-                    aria-label="Item name"
-                    onChange={(e) =>
+            <li key={id} className={`bill ${paid ? 'paid' : ''}`}>
+              <button className="bill-toggle" role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
+                <span className="check" aria-hidden>
+                  {paid ? '✓' : ''}
+                </span>
+                <span className="bill-text">
+                  <span className="bill-name">{virtual ? 'Other installments' : row?.label}</span>
+                  <span className="bill-sub">{sub}</span>
+                </span>
+              </button>
+              {isCard ? (
+                <button className="amount ro link-amt" onClick={props.openInstallments} title="Open Installments">
+                  {fmt(amt, cur)}
+                </button>
+              ) : (
+                <label className="amount">
+                  <span className="cur">{curSymbol(cur)}</span>
+                  <NumInput
+                    value={amt}
+                    ariaLabel={`${row?.label} amount`}
+                    onChange={(v) =>
                       update((d) => {
                         const r = d.rows.find((x) => x.id === id)
-                        if (r) r.label = e.target.value
+                        const base = r?.mode === 'fixed' ? r.defaultAmount : 0
+                        if (v === base) delete d.months[month].amounts[id]
+                        else d.months[month].amounts[id] = v
                       })
                     }
                   />
-                  <button
-                    className="icon-btn danger"
-                    aria-label={`Remove ${row?.label}`}
-                    onClick={() =>
-                      update((d) => {
-                        d.rows = d.rows.filter((x) => x.id !== id)
-                      })
-                    }
-                  >
-                    🗑
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    className="bill-toggle"
-                    role="checkbox"
-                    aria-checked={paid}
-                    onClick={() => togglePaid(id)}
-                  >
-                    <span className="check" aria-hidden>
-                      {paid ? '✓' : ''}
-                    </span>
-                    <span className="bill-text">
-                      <span className="bill-name">{isInst ? 'CC installments' : row?.label}</span>
-                      <span className="bill-sub">
-                        {paid ? 'Paid' : amt ? 'To pay' : 'No amount yet'}
-                        {cur === 'PHP' && amt !== 0 && ` · ${fmtSgd(toSgd(amt, 'PHP', s.rate))}`}
-                      </span>
-                    </span>
-                  </button>
-                  {isInst ? (
-                    <button className="amount ro link-amt" onClick={props.openInstallments} title="Open Installments">
-                      {fmt(amt, cur)}
-                    </button>
-                  ) : (
-                    <label className="amount">
-                      <span className="cur">{cur === 'SGD' ? 'S$' : '₱'}</span>
-                      <NumInput
-                        value={amt}
-                        ariaLabel={`${row?.label} amount`}
-                        onChange={(v) =>
-                          update((d) => {
-                            d.months[month].amounts[id] = v
-                          })
-                        }
-                      />
-                    </label>
-                  )}
-                </>
+                </label>
               )}
             </li>
           )
         })}
       </ul>
 
-      {editing ? (
+      {ids.length > 0 && !allPaid && (
         <button
-          className="add-btn"
+          className="link small mark-all"
           onClick={() =>
             update((d) => {
-              d.rows.push({ id: uid('r'), label: 'New item', section })
+              for (const id of ids) if (rowAmount(s, month, id) !== 0) d.months[month].paid[id] = true
             })
           }
         >
-          + Add item
+          Mark all paid
         </button>
-      ) : (
-        ids.length > 0 &&
-        !allPaid && (
-          <button
-            className="link small mark-all"
-            onClick={() =>
-              update((d) => {
-                for (const id of ids) if (rowAmount(s, month, id) !== 0) d.months[month].paid[id] = true
-              })
-            }
-          >
-            Mark all paid
-          </button>
-        )
       )}
     </div>
   )
@@ -546,6 +485,7 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
       if (i) fn(i)
     })
 
+  const cards = cardRows(s)
   const active = s.installments.filter((i) => installmentPayment(i, month) !== null)
   const later = s.installments.filter((i) => installmentPayment(i, month) === null)
 
@@ -572,7 +512,24 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
         <div className="inst-grid">
           <label className="field">
             <span>Card</span>
-            <input value={i.card} placeholder="e.g. CC: DBS SG" onChange={(e) => edit(i.id, (x) => (x.card = e.target.value))} />
+            <select
+              value={cards.some((c) => c.id === i.cardRowId) ? i.cardRowId : ''}
+              onChange={(e) =>
+                edit(i.id, (x) => {
+                  x.cardRowId = e.target.value
+                  const r = cards.find((c) => c.id === e.target.value)
+                  const g = r && groupOf(s, r.groupId)
+                  if (g) x.currency = g.currency
+                })
+              }
+            >
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+              <option value="">No card</option>
+            </select>
           </label>
           <label className="field">
             <span>Monthly</span>
@@ -631,7 +588,8 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
         </div>
       </section>
       <p className="muted small hint">
-        These totals show up as a "CC installments" line under Fixed bills for each month they're charged.
+        Each installment adds to its card's bill on the Bills page for the months it's charged. Pick which
+        bills are cards in Settings.
       </p>
 
       {active.map(card)}
@@ -642,11 +600,12 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
         className="add-btn big"
         onClick={() =>
           update((d) => {
+            const first = cards[0]
             d.installments.push({
               id: uid('i'),
               item: '',
-              card: '',
-              currency: 'SGD',
+              cardRowId: first?.id ?? '',
+              currency: (first && groupOf(s, first.groupId)?.currency) || ('SGD' as Currency),
               monthly: 0,
               start: month,
               months: 12,

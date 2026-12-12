@@ -1,28 +1,48 @@
 export type Currency = 'SGD' | 'PHP'
 
-export type SectionId = 'fixed-sg' | 'fixed-ph' | 'other-sg' | 'other-ph'
+/** How a bill gets its amount each month */
+export type BillMode = 'monthly' | 'fixed' | 'card'
+
+/** Top level heading, like "Fixed" or "Other spending" */
+export interface Section {
+  id: string
+  name: string
+}
+
+/** A box of bills in one currency, like "Singapore" or "Philippines" */
+export interface Group {
+  id: string
+  name: string
+  currency: Currency
+  sectionId: string
+}
 
 export interface Row {
   id: string
   label: string
-  section: SectionId
+  groupId: string
+  mode: BillMode
+  /** Used for every month when mode is "fixed", unless a month has its own amount */
+  defaultAmount: number
 }
 
 /** "YYYY-MM" */
 export type MonthKey = string
 
 export interface MonthData {
+  /** Amounts typed for this month only */
   amounts: Record<string, number>
   paid: Record<string, boolean>
-  income: number
+  /** Income typed for this month only; falls back to the default income */
+  income?: number
   adjustment: number
-  copiedFrom?: MonthKey
 }
 
 export interface Installment {
   id: string
   item: string
-  card: string
+  /** The card bill this installment adds to ("" = not linked) */
+  cardRowId: string
   currency: Currency
   monthly: number
   /** First month that is charged */
@@ -33,20 +53,17 @@ export interface Installment {
 
 export interface TrackerState {
   rate: number // 1 SGD = rate PHP
+  defaultIncome: number
+  sections: Section[]
+  groups: Group[]
   rows: Row[]
   months: Record<MonthKey, MonthData>
   installments: Installment[]
 }
 
-export const SECTION_CURRENCY: Record<SectionId, Currency> = {
-  'fixed-sg': 'SGD',
-  'fixed-ph': 'PHP',
-  'other-sg': 'SGD',
-  'other-ph': 'PHP',
-}
-
-/** Virtual rows that carry the installment totals into a month */
+/** Virtual rows that carry installments not linked to a card */
 export const INSTALLMENT_ROW: Record<Currency, string> = {
   SGD: '__inst_sgd',
   PHP: '__inst_php',
 }
+export const isVirtual = (id: string) => id === INSTALLMENT_ROW.SGD || id === INSTALLMENT_ROW.PHP
