@@ -1,43 +1,55 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
 import {
+  MONTH_NAMES,
+  addMonths,
+  currentKey,
+  ensureMonth,
+  fromKey,
   initialState,
-  installmentActive,
+  installmentPayment,
   installmentTotal,
-  monthLabel,
+  keyLabel,
   monthSummary,
-  nextMonth,
   rowAmount,
   sectionRowIds,
-  sectionTotal,
+  shortLabel,
+  toKey,
   toSgd,
   uid,
 } from './state'
-import type { Currency, Installment, SectionId, TrackerState } from './types'
+import type { Currency, Installment, MonthKey, SectionId, TrackerState } from './types'
 import { INSTALLMENT_ROW, SECTION_CURRENCY } from './types'
 
-const fmtSgd = (n: number) =>
-  n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const fmtPhp = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 })
+const fmtSgd = (n: number) => 'S$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmtPhp = (n: number) => '₱' + n.toLocaleString('en-US', { maximumFractionDigits: 0 })
 const fmt = (n: number, c: Currency) => (c === 'SGD' ? fmtSgd(n) : fmtPhp(n))
 
-type Tab = 'tracker' | 'installments'
-type RateStatus = { kind: 'loading' } | { kind: 'live'; at: string } | { kind: 'manual' } | { kind: 'failed' }
+type View = 'month' | 'installments'
+type Filter = 'all' | 'pending' | 'paid'
+type RateStatus = 'loading' | 'live' | 'manual' | 'failed'
+type Update = (fn: (d: TrackerState) => void) => void
 
 export default function App() {
   const [s, setS] = useState<TrackerState>(initialState)
-  const [tab, setTab] = useState<Tab>('tracker')
-  const [rateStatus, setRateStatus] = useState<RateStatus>({ kind: 'loading' })
+  const [view, setView] = useState<View>('month')
+  const [month, setMonth] = useState<MonthKey>(currentKey)
+  const [rateStatus, setRateStatus] = useState<RateStatus>('loading')
 
-  const update = (fn: (draft: TrackerState) => void) =>
+  const update: Update = (fn) =>
     setS((prev) => {
       const draft = structuredClone(prev)
       fn(draft)
       return draft
     })
 
+  const goTo = (key: MonthKey) => {
+    update((d) => ensureMonth(d, key))
+    setMonth(key)
+  }
+
   const fetchRate = async () => {
-    setRateStatus({ kind: 'loading' })
+    setRateStatus('loading')
     try {
       const res = await fetch('https://open.er-api.com/v6/latest/SGD')
       const data = await res.json()
@@ -46,9 +58,9 @@ export default function App() {
       update((d) => {
         d.rate = Math.round(php * 10000) / 10000
       })
-      setRateStatus({ kind: 'live', at: new Date().toLocaleString() })
+      setRateStatus('live')
     } catch {
-      setRateStatus({ kind: 'failed' })
+      setRateStatus('failed')
     }
   }
 
@@ -57,559 +69,613 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const addMonth = () =>
-    update((d) => {
-      const last = d.months[d.months.length - 1]
-      const m = nextMonth(last)
-      d.months.push(m)
-      d.amounts[m.id] = { ...(d.amounts[last.id] ?? {}) }
-      d.paid[m.id] = {}
-      d.meta[m.id] = { income: d.meta[last.id]?.income ?? 0, adjustment: 0 }
-    })
-
-  const removeMonth = (id: string) => {
-    if (s.months.length <= 1) return
-    if (!confirm('Remove this month and its amounts?')) return
-    update((d) => {
-      d.months = d.months.filter((m) => m.id !== id)
-      delete d.amounts[id]
-      delete d.paid[id]
-      delete d.meta[id]
-      for (const i of d.installments) {
-        if (i.startMonthId === id) i.startMonthId = d.months[0].id
-      }
-    })
-  }
-
   return (
     <div className="app">
-      <header className="topbar">
-        <h1>Finance Tracker</h1>
-        <div className="rate">
-          <label>
-            1 SGD =
-            <NumInput
-              value={s.rate}
-              ariaLabel="PHP per SGD"
-              onChange={(v) => {
-                update((d) => {
-                  d.rate = v
-                })
-                setRateStatus({ kind: 'manual' })
-              }}
-            />
-            PHP
-          </label>
-          <button className="ghost" onClick={fetchRate}>
-            Use live rate
-          </button>
-          <span className="muted small">
-            {rateStatus.kind === 'loading' && 'Getting live rate…'}
-            {rateStatus.kind === 'live' && `Live rate, ${rateStatus.at}`}
-            {rateStatus.kind === 'manual' && 'Manual rate'}
-            {rateStatus.kind === 'failed' && 'Live rate unavailable, using manual rate'}
-          </span>
+      <header className="top">
+        <div className="top-row">
+          <h1>Paysheet</h1>
+          <RateChip
+            rate={s.rate}
+            status={rateStatus}
+            onChange={(v) => {
+              update((d) => {
+                d.rate = v
+              })
+              setRateStatus('manual')
+            }}
+            onLive={fetchRate}
+          />
         </div>
-        <nav className="tabs">
-          <button className={tab === 'tracker' ? 'active' : ''} onClick={() => setTab('tracker')}>
-            Tracker
+        <nav className="tabs" role="tablist">
+          <button role="tab" aria-selected={view === 'month'} onClick={() => setView('month')}>
+            Bills
           </button>
-          <button className={tab === 'installments' ? 'active' : ''} onClick={() => setTab('installments')}>
-            CC Installments
+          <button role="tab" aria-selected={view === 'installments'} onClick={() => setView('installments')}>
+            Installments
+            {s.installments.length > 0 && <span className="badge">{s.installments.length}</span>}
           </button>
         </nav>
       </header>
 
-      {tab === 'tracker' ? (
-        <Tracker s={s} update={update} addMonth={addMonth} removeMonth={removeMonth} />
+      <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />
+
+      {view === 'month' ? (
+        <MonthView s={s} month={month} update={update} openInstallments={() => setView('installments')} />
       ) : (
-        <Installments s={s} update={update} />
+        <InstallmentsView s={s} month={month} update={update} />
       )}
 
-      <footer className="muted small">
-        Click the dot on a row to mark it paid (dark grey). White means pending. Nothing is saved: a refresh starts
-        over.
-      </footer>
+      <footer>Nothing is saved. A refresh starts over.</footer>
     </div>
   )
 }
 
-interface TrackerProps {
-  s: TrackerState
-  update: (fn: (d: TrackerState) => void) => void
-  addMonth: () => void
-  removeMonth: (id: string) => void
+
+/* ---------------- Rate ---------------- */
+
+function RateChip(props: { rate: number; status: RateStatus; onChange: (v: number) => void; onLive: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useClickOutside<HTMLDivElement>(() => setOpen(false))
+  const note = {
+    loading: 'Getting live rate…',
+    live: 'Live rate',
+    manual: 'Your rate',
+    failed: 'Live rate unavailable',
+  }[props.status]
+  return (
+    <div className="rate" ref={ref}>
+      <button className="chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className={`dot-status ${props.status}`} />
+        S$1 = ₱{props.rate.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+      </button>
+      {open && (
+        <div className="popover rate-pop">
+          <label className="field">
+            <span>1 SGD in PHP</span>
+            <NumInput value={props.rate} onChange={props.onChange} ariaLabel="PHP per SGD" />
+          </label>
+          <div className="row-between">
+            <span className="muted small">{note}</span>
+            <button className="link" onClick={props.onLive}>
+              Use live rate
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
-function Tracker({ s, update, addMonth, removeMonth }: TrackerProps) {
-  const summaries = Object.fromEntries(s.months.map((m) => [m.id, monthSummary(s, m.id)]))
+/* ---------------- Month navigation and picker ---------------- */
 
-  const togglePaid = (monthId: string, rowId: string) =>
-    update((d) => {
-      d.paid[monthId] ??= {}
-      d.paid[monthId][rowId] = !d.paid[monthId][rowId]
-    })
-
-  const setAmount = (monthId: string, rowId: string, v: number) =>
-    update((d) => {
-      d.amounts[monthId] ??= {}
-      d.amounts[monthId][rowId] = v
-    })
-
-  const addRow = (section: SectionId) =>
-    update((d) => {
-      d.rows.push({ id: uid('r'), label: 'New item', section })
-    })
-
-  const SubHeader = ({ title, band }: { title: string; band: string }) => (
-    <tr>
-      <td className={`band ${band}`} />
-      <td className="label sub">{title}</td>
-      {s.months.map((m) => (
-        <Fragment key={m.id}>
-          <td className="colhead">PHP</td>
-          <td className="colhead">SGD</td>
-        </Fragment>
-      ))}
-    </tr>
-  )
-
-  const SectionRows = ({ section, band }: { section: SectionId; band: string }) => {
-    const cur = SECTION_CURRENCY[section]
-    return (
-      <>
-        {sectionRowIds(s, section).map((rowId) => {
-          const isInst = rowId === INSTALLMENT_ROW.SGD || rowId === INSTALLMENT_ROW.PHP
-          const row = s.rows.find((r) => r.id === rowId)
-          return (
-            <tr key={rowId}>
-              <td className={`band ${band}`} />
-              <td className="label item">
-                {isInst ? (
-                  <span className="inst-label" title="Summed from the CC Installments tab">
-                    CC Installments ({cur})
-                  </span>
-                ) : (
-                  <div className="label-edit">
-                    <input
-                      value={row?.label ?? ''}
-                      aria-label="Item name"
-                      onChange={(e) =>
-                        update((d) => {
-                          const r = d.rows.find((x) => x.id === rowId)
-                          if (r) r.label = e.target.value
-                        })
-                      }
-                    />
-                    <button
-                      className="icon danger"
-                      title="Remove row"
-                      onClick={() =>
-                        update((d) => {
-                          d.rows = d.rows.filter((x) => x.id !== rowId)
-                        })
-                      }
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-              </td>
-              {s.months.map((m) => {
-                const paid = !!s.paid[m.id]?.[rowId]
-                const amt = rowAmount(s, m.id, rowId)
-                const cls = paid ? 'cell paid' : 'cell'
-                const toggle = (
-                  <button
-                    className={`dot ${paid ? 'on' : ''}`}
-                    title={paid ? 'Paid. Click to mark pending' : 'Pending. Click to mark paid'}
-                    aria-label={paid ? 'Mark pending' : 'Mark paid'}
-                    onClick={() => togglePaid(m.id, rowId)}
-                  />
-                )
-                if (cur === 'SGD') {
-                  return (
-                    <Fragment key={m.id}>
-                      <td className={`cell na ${paid ? 'paid' : ''}`}>{toggle}</td>
-                      <td className={cls}>
-                        {isInst ? (
-                          <span className="num ro">{fmtSgd(amt)}</span>
-                        ) : (
-                          <NumInput value={amt} onChange={(v) => setAmount(m.id, rowId, v)} />
-                        )}
-                      </td>
-                    </Fragment>
-                  )
-                }
-                return (
-                  <Fragment key={m.id}>
-                    <td className={cls}>
-                      <div className="cell-inner">
-                        {toggle}
-                        {isInst ? (
-                          <span className="num ro">{fmtPhp(amt)}</span>
-                        ) : (
-                          <NumInput value={amt} onChange={(v) => setAmount(m.id, rowId, v)} />
-                        )}
-                      </div>
-                    </td>
-                    <td className={`${cls} computed`}>{fmtSgd(toSgd(amt, 'PHP', s.rate))}</td>
-                  </Fragment>
-                )
-              })}
-            </tr>
-          )
-        })}
-        <tr className="addrow">
-          <td className={`band ${band}`} />
-          <td className="label">
-            <button className="ghost small" onClick={() => addRow(section)}>
-              + Add row
-            </button>
-          </td>
-          <td colSpan={s.months.length * 2} />
-        </tr>
-      </>
-    )
-  }
-
-  const SgTotal = ({ section, band }: { section: SectionId; band: string }) => (
-    <tr>
-      <td className={`band ${band}`} />
-      <td className="label total-sg">SGD Total</td>
-      {s.months.map((m) => (
-        <td key={m.id} colSpan={2} className="cell total-sg-val">
-          {fmtSgd(sectionTotal(s, m.id, section).sgd)}
-        </td>
-      ))}
-    </tr>
-  )
-
-  const PhTotal = ({ section, band }: { section: SectionId; band: string }) => (
-    <tr>
-      <td className={`band ${band}`} />
-      <td className="label total">Total</td>
-      {s.months.map((m) => {
-        const t = sectionTotal(s, m.id, section)
-        return (
-          <Fragment key={m.id}>
-            <td className="cell total-val">{fmtPhp(t.php)}</td>
-            <td className="cell total-val">{fmtSgd(t.sgd)}</td>
-          </Fragment>
-        )
-      })}
-    </tr>
-  )
-
-  const Spacer = () => (
-    <tr className="spacer">
-      <td colSpan={2 + s.months.length * 2} />
-    </tr>
-  )
+function MonthNav({ month, known, onChange }: { month: MonthKey; known: string[]; onChange: (k: MonthKey) => void }) {
+  const [open, setOpen] = useState(false)
+  const [year, setYear] = useState(fromKey(month).year)
+  const ref = useClickOutside<HTMLDivElement>(() => setOpen(false))
+  const sel = fromKey(month)
+  const today = currentKey()
 
   return (
-    <div className="sheet-wrap">
-      <table className="sheet">
-        <colgroup>
-          <col className="c-band" />
-          <col className="c-label" />
-          {s.months.map((m) => (
-            <Fragment key={m.id}>
-              <col className="c-val" />
-              <col className="c-val" />
-            </Fragment>
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <th />
-            <th className="label bank">
-              <span>Bank</span>
-              <button className="primary small" onClick={addMonth}>
-                + Add month
-              </button>
-            </th>
-            {s.months.map((m) => (
-              <th key={m.id} colSpan={2} className="month">
-                <span>{monthLabel(m)}</span>
-                {s.months.length > 1 && (
-                  <button className="icon" title="Remove month" onClick={() => removeMonth(m.id)}>
-                    ×
-                  </button>
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td />
-            <td className="label sum income">INCOME (SGD)</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell sum-income">
-                <NumInput
-                  value={s.meta[m.id]?.income ?? 0}
-                  ariaLabel="Income"
-                  onChange={(v) =>
-                    update((d) => {
-                      d.meta[m.id] ??= { income: 0, adjustment: 0 }
-                      d.meta[m.id].income = v
-                    })
-                  }
-                />
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <td />
-            <td className="label sum expenses">EXPENSES</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell sum-expenses">
-                {fmtSgd(summaries[m.id].expenses)}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <td />
-            <td className="label sum net">NET</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className={`cell sum-net ${summaries[m.id].net < 0 ? 'neg' : ''}`}>
-                {fmtSgd(summaries[m.id].net)}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <td />
-            <td className="label sum pct">Net Percentage</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell sum-pct">
-                {(summaries[m.id].pct * 100).toFixed(2)}%
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <td />
-            <td className="label sum pending">Still to pay</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell sum-pending">
-                {fmtSgd(summaries[m.id].pending)}
-              </td>
-            ))}
-          </tr>
+    <div className="month-nav" ref={ref}>
+      <button className="nav-arrow" aria-label="Previous month" onClick={() => onChange(addMonths(month, -1))}>
+        ‹
+      </button>
+      <button
+        className="month-title"
+        aria-expanded={open}
+        onClick={() => {
+          setYear(sel.year)
+          setOpen((o) => !o)
+        }}
+      >
+        {keyLabel(month)} <span className="caret">▾</span>
+      </button>
+      <button className="nav-arrow" aria-label="Next month" onClick={() => onChange(addMonths(month, 1))}>
+        ›
+      </button>
 
-          {Spacer()}
-
-          <tr>
-            <td className="band fixed" />
-            <td className="label group fixed">FIXED TOTAL</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell group-val fixed">
-                {fmtSgd(summaries[m.id].fixed)}
-              </td>
-            ))}
-          </tr>
-          {SubHeader({ title: 'SINGAPORE', band: 'fixed' })}
-          {SectionRows({ section: 'fixed-sg', band: 'fixed' })}
-          {SgTotal({ section: 'fixed-sg', band: 'fixed' })}
-          {SubHeader({ title: 'PHILIPPINES', band: 'fixed' })}
-          {SectionRows({ section: 'fixed-ph', band: 'fixed' })}
-          {PhTotal({ section: 'fixed-ph', band: 'fixed' })}
-
-          {Spacer()}
-
-          <tr>
-            <td className="band other" />
-            <td className="label group other">OTHER SPENDING TOTAL</td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell group-val other">
-                {fmtSgd(summaries[m.id].other)}
-              </td>
-            ))}
-          </tr>
-          {SubHeader({ title: 'SINGAPORE', band: 'other' })}
-          {SectionRows({ section: 'other-sg', band: 'other' })}
-          {SgTotal({ section: 'other-sg', band: 'other' })}
-          {SubHeader({ title: 'PHILIPPINES', band: 'other' })}
-          {SectionRows({ section: 'other-ph', band: 'other' })}
-          {PhTotal({ section: 'other-ph', band: 'other' })}
-
-          {Spacer()}
-
-          <tr>
-            <td />
-            <td className="label adjust" title="Added to expenses. Use a negative number to reduce them.">
-              ADJUSTMENTS (SGD)
-            </td>
-            {s.months.map((m) => (
-              <td key={m.id} colSpan={2} className="cell adjust-val">
-                <NumInput
-                  value={s.meta[m.id]?.adjustment ?? 0}
-                  ariaLabel="Adjustment"
-                  onChange={(v) =>
-                    update((d) => {
-                      d.meta[m.id] ??= { income: 0, adjustment: 0 }
-                      d.meta[m.id].adjustment = v
-                    })
-                  }
-                />
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
+      {open && (
+        <div className="popover picker" role="dialog" aria-label="Pick a month">
+          <div className="picker-head">
+            <button className="nav-arrow small" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
+              ‹
+            </button>
+            <strong>{year}</strong>
+            <button className="nav-arrow small" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
+              ›
+            </button>
+          </div>
+          <div className="picker-grid">
+            {MONTH_NAMES.map((name, i) => {
+              const k = toKey(year, i)
+              const cls = [
+                'pm',
+                k === month ? 'selected' : '',
+                k === today ? 'today' : '',
+                known.includes(k) ? 'has-data' : '',
+              ].join(' ')
+              return (
+                <button
+                  key={name}
+                  className={cls}
+                  onClick={() => {
+                    onChange(k)
+                    setOpen(false)
+                  }}
+                >
+                  {name.slice(0, 3)}
+                </button>
+              )
+            })}
+          </div>
+          <div className="row-between">
+            <span className="muted small">
+              <span className="legend-dot" /> has bills
+            </span>
+            <button
+              className="link"
+              onClick={() => {
+                onChange(today)
+                setOpen(false)
+              }}
+            >
+              This month
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
-function Installments({ s, update }: { s: TrackerState; update: (fn: (d: TrackerState) => void) => void }) {
+/* ---------------- Month view ---------------- */
+
+const GROUPS: { title: string; sections: { id: SectionId; name: string }[] }[] = [
+  {
+    title: 'Fixed',
+    sections: [
+      { id: 'fixed-sg', name: 'Singapore' },
+      { id: 'fixed-ph', name: 'Philippines' },
+    ],
+  },
+  {
+    title: 'Other spending',
+    sections: [
+      { id: 'other-sg', name: 'Singapore' },
+      { id: 'other-ph', name: 'Philippines' },
+    ],
+  },
+]
+
+function MonthView(props: { s: TrackerState; month: MonthKey; update: Update; openInstallments: () => void }) {
+  const { s, month, update } = props
+  const [filter, setFilter] = useState<Filter>('all')
+  const m = s.months[month]
+  const sum = monthSummary(s, month)
+  if (!m) return null
+  const pctPaid = sum.bills > 0 ? Math.min(100, (sum.paid / sum.bills) * 100) : 0
+
+  const setMeta = (field: 'income' | 'adjustment', v: number) =>
+    update((d) => {
+      d.months[month][field] = v
+    })
+
+  return (
+    <main>
+      <section className="summary">
+        <div className="card stat income">
+          <span className="stat-label">Income</span>
+          <div className="stat-input">
+            <span>S$</span>
+            <NumInput value={m.income} onChange={(v) => setMeta('income', v)} ariaLabel="Income in SGD" />
+          </div>
+        </div>
+        <div className="card stat expenses">
+          <span className="stat-label">Expenses</span>
+          <span className="stat-value">{fmtSgd(sum.expenses)}</span>
+          {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
+        </div>
+        <div className={`card stat net ${sum.net < 0 ? 'neg' : ''}`}>
+          <span className="stat-label">Net</span>
+          <span className="stat-value">{fmtSgd(sum.net)}</span>
+          <span className="stat-sub">{(sum.pct * 100).toFixed(2)}% of income</span>
+        </div>
+      </section>
+
+      <section className="card progress">
+        <div className="row-between">
+          <strong>
+            {sum.paidCount} of {sum.count} bills paid
+          </strong>
+          <span className="muted">
+            {fmtSgd(sum.bills - sum.paid)} left to pay
+          </span>
+        </div>
+        <div className="bar" aria-hidden>
+          <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
+        </div>
+      </section>
+
+      {m.copiedFrom && (
+        <div className="notice">
+          <span>
+            Amounts copied from {keyLabel(m.copiedFrom)}. Everything starts as to pay.
+          </span>
+          <button
+            className="link"
+            onClick={() =>
+              update((d) => {
+                d.months[month].amounts = {}
+                d.months[month].copiedFrom = undefined
+              })
+            }
+          >
+            Start empty
+          </button>
+          <button
+            className="link"
+            onClick={() =>
+              update((d) => {
+                d.months[month].copiedFrom = undefined
+              })
+            }
+          >
+            Keep
+          </button>
+        </div>
+      )}
+
+      <div className="segmented" role="radiogroup" aria-label="Show">
+        {(['all', 'pending', 'paid'] as Filter[]).map((f) => (
+          <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'pending' ? 'To pay' : 'Paid'}
+          </button>
+        ))}
+      </div>
+
+      {GROUPS.map((g) => {
+        const groupTotal = g.sections.reduce((a, sec) => a + sum.t[sec.id].sgd, 0)
+        return (
+          <section key={g.title} className="group">
+            <div className="group-head">
+              <h2>{g.title}</h2>
+              <span className="group-total">{fmtSgd(groupTotal)}</span>
+            </div>
+            {g.sections.map((sec) => (
+              <SectionCard
+                key={sec.id}
+                s={s}
+                month={month}
+                section={sec.id}
+                name={sec.name}
+                filter={filter}
+                update={update}
+                openInstallments={props.openInstallments}
+              />
+            ))}
+          </section>
+        )
+      })}
+
+      <section className="card adjust">
+        <div>
+          <strong>Adjustments</strong>
+          <p className="muted small">Added to this month's expenses. Use a minus sign to take away.</p>
+        </div>
+        <div className="stat-input">
+          <span>S$</span>
+          <NumInput value={m.adjustment} onChange={(v) => setMeta('adjustment', v)} ariaLabel="Adjustment in SGD" />
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function SectionCard(props: {
+  s: TrackerState
+  month: MonthKey
+  section: SectionId
+  name: string
+  filter: Filter
+  update: Update
+  openInstallments: () => void
+}) {
+  const { s, month, section, update, filter } = props
+  const [editing, setEditing] = useState(false)
+  const cur = SECTION_CURRENCY[section]
+  const m = s.months[month]
+  const ids = sectionRowIds(s, month, section)
+  const total = ids.reduce((a, id) => a + rowAmount(s, month, id), 0)
+  const visible = editing
+    ? ids
+    : ids.filter((id) => {
+        const paid = !!m.paid[id]
+        if (filter === 'paid') return paid
+        if (filter === 'pending') return !paid && rowAmount(s, month, id) !== 0
+        return true
+      })
+
+  const togglePaid = (id: string) =>
+    update((d) => {
+      d.months[month].paid[id] = !d.months[month].paid[id]
+    })
+
+  const allPaid = ids.length > 0 && ids.every((id) => m.paid[id] || rowAmount(s, month, id) === 0)
+
+  return (
+    <div className="card section">
+      <div className="section-head">
+        <div>
+          <span className="section-name">{props.name}</span>
+          <span className="cur-tag">{cur}</span>
+        </div>
+        <div className="section-actions">
+          <span className="section-total">
+            {fmt(total, cur)}
+            {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', s.rate))}</small>}
+          </span>
+          <button
+            className={`icon-btn ${editing ? 'on' : ''}`}
+            aria-label={editing ? 'Done editing' : 'Edit items'}
+            title={editing ? 'Done' : 'Edit items'}
+            onClick={() => setEditing((e) => !e)}
+          >
+            {editing ? 'Done' : '✎'}
+          </button>
+        </div>
+      </div>
+
+      {visible.length === 0 && (
+        <p className="empty">{filter === 'paid' ? 'Nothing paid here yet.' : 'All paid here.'}</p>
+      )}
+
+      <ul className="bills">
+        {visible.map((id) => {
+          const isInst = id === INSTALLMENT_ROW.SGD || id === INSTALLMENT_ROW.PHP
+          const row = s.rows.find((r) => r.id === id)
+          const amt = rowAmount(s, month, id)
+          const paid = !!m.paid[id]
+          return (
+            <li key={id} className={`bill ${paid ? 'paid' : ''} ${editing ? 'editing' : ''}`}>
+              {editing && !isInst ? (
+                <>
+                  <input
+                    className="name-input"
+                    value={row?.label ?? ''}
+                    aria-label="Item name"
+                    onChange={(e) =>
+                      update((d) => {
+                        const r = d.rows.find((x) => x.id === id)
+                        if (r) r.label = e.target.value
+                      })
+                    }
+                  />
+                  <button
+                    className="icon-btn danger"
+                    aria-label={`Remove ${row?.label}`}
+                    onClick={() =>
+                      update((d) => {
+                        d.rows = d.rows.filter((x) => x.id !== id)
+                      })
+                    }
+                  >
+                    🗑
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="bill-toggle"
+                    role="checkbox"
+                    aria-checked={paid}
+                    onClick={() => togglePaid(id)}
+                  >
+                    <span className="check" aria-hidden>
+                      {paid ? '✓' : ''}
+                    </span>
+                    <span className="bill-text">
+                      <span className="bill-name">{isInst ? 'CC installments' : row?.label}</span>
+                      <span className="bill-sub">
+                        {paid ? 'Paid' : amt ? 'To pay' : 'No amount yet'}
+                        {cur === 'PHP' && amt !== 0 && ` · ${fmtSgd(toSgd(amt, 'PHP', s.rate))}`}
+                      </span>
+                    </span>
+                  </button>
+                  {isInst ? (
+                    <button className="amount ro link-amt" onClick={props.openInstallments} title="Open Installments">
+                      {fmt(amt, cur)}
+                    </button>
+                  ) : (
+                    <label className="amount">
+                      <span className="cur">{cur === 'SGD' ? 'S$' : '₱'}</span>
+                      <NumInput
+                        value={amt}
+                        ariaLabel={`${row?.label} amount`}
+                        onChange={(v) =>
+                          update((d) => {
+                            d.months[month].amounts[id] = v
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      {editing ? (
+        <button
+          className="add-btn"
+          onClick={() =>
+            update((d) => {
+              d.rows.push({ id: uid('r'), label: 'New item', section })
+            })
+          }
+        >
+          + Add item
+        </button>
+      ) : (
+        ids.length > 0 &&
+        !allPaid && (
+          <button
+            className="link small mark-all"
+            onClick={() =>
+              update((d) => {
+                for (const id of ids) if (rowAmount(s, month, id) !== 0) d.months[month].paid[id] = true
+              })
+            }
+          >
+            Mark all paid
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Installments ---------------- */
+
+function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthKey; update: Update }) {
   const edit = (id: string, fn: (i: Installment) => void) =>
     update((d) => {
       const i = d.installments.find((x) => x.id === id)
       if (i) fn(i)
     })
 
-  const add = () =>
-    update((d) => {
-      d.installments.push({
-        id: uid('i'),
-        item: '',
-        card: '',
-        currency: 'SGD',
-        monthly: 0,
-        startMonthId: d.months[d.months.length - 1].id,
-        months: 12,
-      })
-    })
+  const active = s.installments.filter((i) => installmentPayment(i, month) !== null)
+  const later = s.installments.filter((i) => installmentPayment(i, month) === null)
 
-  const paymentNo = (inst: Installment, monthId: string) => {
-    if (!installmentActive(inst, s.months, monthId)) return ''
-    const start = s.months.findIndex((m) => m.id === inst.startMonthId)
-    const idx = s.months.findIndex((m) => m.id === monthId)
-    return `${idx - start + 1}/${inst.months}`
+  const card = (i: Installment) => {
+    const n = installmentPayment(i, month)
+    const end = addMonths(i.start, Math.max(1, i.months) - 1)
+    return (
+      <div key={i.id} className={`card inst ${n === null ? 'inactive' : ''}`}>
+        <div className="inst-top">
+          <input
+            className="name-input big"
+            value={i.item}
+            placeholder="What did you buy?"
+            onChange={(e) => edit(i.id, (x) => (x.item = e.target.value))}
+          />
+          <button
+            className="icon-btn danger"
+            aria-label="Remove installment"
+            onClick={() => update((d) => void (d.installments = d.installments.filter((x) => x.id !== i.id)))}
+          >
+            🗑
+          </button>
+        </div>
+        <div className="inst-grid">
+          <label className="field">
+            <span>Card</span>
+            <input value={i.card} placeholder="e.g. CC: DBS SG" onChange={(e) => edit(i.id, (x) => (x.card = e.target.value))} />
+          </label>
+          <label className="field">
+            <span>Monthly</span>
+            <div className="with-select">
+              <select value={i.currency} onChange={(e) => edit(i.id, (x) => (x.currency = e.target.value as Currency))}>
+                <option value="SGD">S$</option>
+                <option value="PHP">₱</option>
+              </select>
+              <NumInput value={i.monthly} onChange={(v) => edit(i.id, (x) => (x.monthly = v))} />
+            </div>
+          </label>
+          <label className="field">
+            <span>First payment</span>
+            <input
+              type="month"
+              value={i.start}
+              onChange={(e) => e.target.value && edit(i.id, (x) => (x.start = e.target.value))}
+            />
+          </label>
+          <label className="field">
+            <span>Number of months</span>
+            <NumInput value={i.months} onChange={(v) => edit(i.id, (x) => (x.months = Math.max(0, Math.round(v))))} />
+          </label>
+        </div>
+        <div className="inst-foot">
+          {n !== null ? (
+            <>
+              <span className="pill on">
+                Payment {n} of {i.months} in {shortLabel(month)}
+              </span>
+              <div className="bar small" aria-hidden>
+                <div className="bar-fill" style={{ width: `${(n / Math.max(1, i.months)) * 100}%` }} />
+              </div>
+            </>
+          ) : (
+            <span className="pill">Not charged in {shortLabel(month)}</span>
+          )}
+          <span className="muted small">
+            {shortLabel(i.start)} to {shortLabel(end)}
+          </span>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className="sheet-wrap">
-      <table className="sheet inst">
-        <thead>
-          <tr>
-            <th className="label">Item</th>
-            <th>Card</th>
-            <th>Currency</th>
-            <th>Monthly</th>
-            <th>First month</th>
-            <th>Months</th>
-            {s.months.map((m) => (
-              <th key={m.id} className="month small">
-                {monthLabel(m)}
-              </th>
-            ))}
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {s.installments.length === 0 && (
-            <tr>
-              <td colSpan={7 + s.months.length} className="muted empty">
-                No installments yet. Add one and its monthly amount shows up as a line in the Tracker.
-              </td>
-            </tr>
-          )}
-          {s.installments.map((i) => (
-            <tr key={i.id}>
-              <td className="label item">
-                <input
-                  value={i.item}
-                  placeholder="e.g. Laptop"
-                  onChange={(e) => edit(i.id, (x) => (x.item = e.target.value))}
-                />
-              </td>
-              <td>
-                <input
-                  value={i.card}
-                  placeholder="e.g. CC: DBS SG"
-                  onChange={(e) => edit(i.id, (x) => (x.card = e.target.value))}
-                />
-              </td>
-              <td>
-                <select
-                  value={i.currency}
-                  onChange={(e) => edit(i.id, (x) => (x.currency = e.target.value as Currency))}
-                >
-                  <option value="SGD">SGD</option>
-                  <option value="PHP">PHP</option>
-                </select>
-              </td>
-              <td>
-                <NumInput value={i.monthly} onChange={(v) => edit(i.id, (x) => (x.monthly = v))} />
-              </td>
-              <td>
-                <select
-                  value={i.startMonthId}
-                  onChange={(e) => edit(i.id, (x) => (x.startMonthId = e.target.value))}
-                >
-                  {s.months.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {monthLabel(m)}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <NumInput
-                  value={i.months}
-                  onChange={(v) => edit(i.id, (x) => (x.months = Math.max(0, Math.round(v))))}
-                />
-              </td>
-              {s.months.map((m) => (
-                <td key={m.id} className={`cell center ${installmentActive(i, s.months, m.id) ? '' : 'muted'}`}>
-                  {installmentActive(i, s.months, m.id) ? (
-                    <>
-                      <div>{fmt(i.monthly, i.currency)}</div>
-                      <div className="small muted">{paymentNo(i, m.id)}</div>
-                    </>
-                  ) : (
-                    '–'
-                  )}
-                </td>
-              ))}
-              <td>
-                <button
-                  className="icon danger"
-                  title="Remove installment"
-                  onClick={() => update((d) => void (d.installments = d.installments.filter((x) => x.id !== i.id)))}
-                >
-                  ×
-                </button>
-              </td>
-            </tr>
-          ))}
-          <tr>
-            <td colSpan={6}>
-              <button className="ghost small" onClick={add}>
-                + Add installment
-              </button>
-            </td>
-            <td colSpan={s.months.length + 1} />
-          </tr>
-          {(['SGD', 'PHP'] as Currency[]).map((c) => (
-            <tr key={c} className="inst-total">
-              <td colSpan={6} className="label total">
-                Total this month ({c})
-              </td>
-              {s.months.map((m) => (
-                <td key={m.id} className="cell total-val center">
-                  {fmt(installmentTotal(s, m.id, c), c)}
-                </td>
-              ))}
-              <td />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted small note">
-        Months come from the Tracker. If an installment runs past the last month, add more months on the Tracker tab.
+    <main>
+      <section className="summary two">
+        <div className="card stat">
+          <span className="stat-label">Due in {shortLabel(month)} (SGD)</span>
+          <span className="stat-value">{fmtSgd(installmentTotal(s, month, 'SGD'))}</span>
+        </div>
+        <div className="card stat">
+          <span className="stat-label">Due in {shortLabel(month)} (PHP)</span>
+          <span className="stat-value">{fmtPhp(installmentTotal(s, month, 'PHP'))}</span>
+        </div>
+      </section>
+      <p className="muted small hint">
+        These totals show up as a "CC installments" line under Fixed bills for each month they're charged.
       </p>
-    </div>
+
+      {active.map(card)}
+      {later.length > 0 && <h3 className="sub-head">Not charged this month</h3>}
+      {later.map(card)}
+
+      <button
+        className="add-btn big"
+        onClick={() =>
+          update((d) => {
+            d.installments.push({
+              id: uid('i'),
+              item: '',
+              card: '',
+              currency: 'SGD',
+              monthly: 0,
+              start: month,
+              months: 12,
+            })
+          })
+        }
+      >
+        + Add installment
+      </button>
+    </main>
   )
+}
+
+/* ---------------- helpers ---------------- */
+
+function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
+  const ref = useRef<T>(null)
+  const cb = useRef(onOutside)
+  cb.current = onOutside
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) cb.current()
+    }
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && cb.current()
+    document.addEventListener('mousedown', h)
+    document.addEventListener('keydown', k)
+    return () => {
+      document.removeEventListener('mousedown', h)
+      document.removeEventListener('keydown', k)
+    }
+  }, [])
+  return ref
 }

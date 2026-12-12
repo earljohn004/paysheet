@@ -8,11 +8,15 @@ export interface Row {
   section: SectionId
 }
 
-export interface Month {
-  id: string
-  /** 0-11 */
-  month: number
-  year: number
+/** "YYYY-MM" */
+export type MonthKey = string
+
+export interface MonthData {
+  amounts: Record<string, number>
+  paid: Record<string, boolean>
+  income: number
+  adjustment: number
+  copiedFrom?: MonthKey
 }
 
 export interface Installment {
@@ -21,27 +25,16 @@ export interface Installment {
   card: string
   currency: Currency
   monthly: number
-  /** Month id of the first payment */
-  startMonthId: string
+  /** First month that is charged */
+  start: MonthKey
   /** Number of monthly payments */
   months: number
 }
 
-/** Values keyed by month id, then row id */
-export type Grid<T> = Record<string, Record<string, T>>
-
-export interface MonthMeta {
-  income: number
-  adjustment: number
-}
-
 export interface TrackerState {
   rate: number // 1 SGD = rate PHP
-  months: Month[]
   rows: Row[]
-  amounts: Grid<number>
-  paid: Grid<boolean>
-  meta: Record<string, MonthMeta>
+  months: Record<MonthKey, MonthData>
   installments: Installment[]
 }
 
@@ -52,7 +45,7 @@ export const SECTION_CURRENCY: Record<SectionId, Currency> = {
   'other-ph': 'PHP',
 }
 
-/** Virtual rows that carry the installment totals into the main page */
+/** Virtual rows that carry the installment totals into a month */
 export const INSTALLMENT_ROW: Record<Currency, string> = {
   SGD: '__inst_sgd',
   PHP: '__inst_php',
