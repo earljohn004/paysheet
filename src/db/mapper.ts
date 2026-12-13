@@ -5,6 +5,9 @@ import type { Snapshot } from './schema'
 const SETTINGS_ID = 1
 const num = (id: string) => Number(id)
 const str = (id: number | null) => (id === null ? '' : String(id))
+/** Money is stored as integer cents; the app works in major units. */
+const toCents = (n: number) => Math.round(n * 100)
+const fromCents = (c: number) => c / 100
 
 export const emptySnapshot = (): Snapshot => ({
   settings: [],
@@ -18,7 +21,7 @@ export const emptySnapshot = (): Snapshot => ({
 
 export function toSnapshot(s: TrackerState): Snapshot {
   const snap = emptySnapshot()
-  snap.settings.push({ id: SETTINGS_ID, rate: s.rate, defaultIncome: s.defaultIncome })
+  snap.settings.push({ id: SETTINGS_ID, rate: s.rate, defaultIncome: toCents(s.defaultIncome) })
   s.sections.forEach((x, position) =>
     snap.sections.push({ id: num(x.id), name: x.name, position, archived: !!x.archived }),
   )
@@ -38,7 +41,7 @@ export function toSnapshot(s: TrackerState): Snapshot {
       groupId: num(r.groupId),
       label: r.label,
       mode: r.mode,
-      defaultAmount: r.defaultAmount,
+      defaultAmount: toCents(r.defaultAmount),
       position,
       archived: !!r.archived,
     }),
@@ -49,7 +52,7 @@ export function toSnapshot(s: TrackerState): Snapshot {
       item: i.item,
       cardBillId: i.cardRowId && s.rows.some((r) => r.id === i.cardRowId) ? num(i.cardRowId) : null,
       currency: i.currency,
-      monthlyAmount: i.monthly,
+      monthlyAmount: toCents(i.monthly),
       startMonth: i.start,
       months: i.months,
       position,
@@ -59,8 +62,8 @@ export function toSnapshot(s: TrackerState): Snapshot {
     snap.months.push({
       id: num(m.id),
       month,
-      income: m.income,
-      adjustment: m.adjustment,
+      income: toCents(m.income),
+      adjustment: toCents(m.adjustment),
       rate: m.rate,
       otherSgdPaid: m.otherPaid.SGD,
       otherPhpPaid: m.otherPaid.PHP,
@@ -71,7 +74,7 @@ export function toSnapshot(s: TrackerState): Snapshot {
         id: num(mb.id),
         monthId: num(m.id),
         billId: num(billId),
-        amount: mb.amount,
+        amount: toCents(mb.amount),
         currency: mb.currency,
         paid: mb.paid,
       })
@@ -94,8 +97,8 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
     months[m.month] = {
       id: str(m.id),
       bills: {},
-      income: m.income,
-      adjustment: m.adjustment,
+      income: fromCents(m.income),
+      adjustment: fromCents(m.adjustment),
       rate: m.rate,
       otherPaid: { SGD: m.otherSgdPaid, PHP: m.otherPhpPaid },
       createdAt: m.createdAt,
@@ -106,14 +109,14 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
     if (!key) continue
     months[key].bills[str(mb.billId)] = {
       id: str(mb.id),
-      amount: mb.amount,
+      amount: fromCents(mb.amount),
       currency: mb.currency as Currency,
       paid: mb.paid,
     }
   }
   return {
     rate: settings.rate,
-    defaultIncome: settings.defaultIncome,
+    defaultIncome: fromCents(settings.defaultIncome),
     sections: byPosition(snap.sections).map((x) => ({
       id: str(x.id),
       name: x.name,
@@ -131,7 +134,7 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
       label: r.label,
       groupId: str(r.groupId),
       mode: r.mode,
-      defaultAmount: r.defaultAmount,
+      defaultAmount: fromCents(r.defaultAmount),
       ...(r.archived ? { archived: true } : {}),
     })),
     installments: byPosition(snap.installments).map<Installment>((i) => ({
@@ -139,7 +142,7 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
       item: i.item,
       cardRowId: str(i.cardBillId),
       currency: i.currency as Currency,
-      monthly: i.monthlyAmount,
+      monthly: fromCents(i.monthlyAmount),
       start: i.startMonth,
       months: i.months,
     })),

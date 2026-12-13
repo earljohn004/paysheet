@@ -21,6 +21,10 @@ created in the browser and sent to TrailBase without being renumbered.
 | `months` | One month's entry | `month` (`YYYY-MM`, unique), `income`, `adjustment`, `rate`, `other_sgd_paid`, `other_php_paid`, `created_at` |
 | `month_bills` | One bill inside one month | `month_id`, `bill_id` (unique together), `amount`, `currency`, `paid` |
 
+Money columns (`default_income`, `default_amount`, `monthly_amount`, `income`, `adjustment`, `amount`)
+are INTEGER cents in the bill's currency: 10.24 SGD is stored as `1024`. The app works in major units
+and `src/db/mapper.ts` converts. Exchange rates (`rate`) are REAL.
+
 ```
 sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
                                bills 1─* installments (card_bill_id)
