@@ -62,3 +62,9 @@ commit or echo it. Use Context7 for TrailBase and library docs.
 
 - Opus plans, Sonnet executes: when dispatching execution agents, pass `model: "sonnet"`.
 - Comment style in this repo: short JSDoc / one-line comments stating the rule, plain language.
+- PRs are squash-merged, so the PR title becomes the commit on `main`: write it as a
+  [Conventional Commit](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `ci:`,
+  `docs:`, `refactor:`, `test:`; `!` for breaking). Commits inside a PR need not follow it.
+- Stacked PRs: after the lower PR is squash-merged, rebase the next one onto `main`
+  (`git rebase --onto main <lower-branch> <branch>`) and force-push, or its diff still shows the
+  lower PR's commits.
