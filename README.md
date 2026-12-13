@@ -12,8 +12,8 @@ A monthly bills tracker in PHP and SGD. Live at https://earljohn004.github.io/pa
 ## Develop
 
 ```
-npm install
-npm run dev
-npm test        # schema matches migration, month history, save and load
-npm run build   # output in dist/, served from /paysheet/
+pnpm install
+pnpm dev
+pnpm test        # schema matches migration, month history, save and load
+pnpm build      # output in dist/, served from /paysheet/
 ```

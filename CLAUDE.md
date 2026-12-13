@@ -10,17 +10,13 @@ The page is public: no real amounts or personal data belong in the repo (seed da
 ## Commands
 
 ```
-npm install
-npm run dev                         # Vite dev server
-npm run build                       # tsc -b && vite build → dist/
-npm run lint                        # oxlint (.oxlintrc.json)
-npm test                            # vitest run
-npx vitest run -t "<test name>"     # single test
+pnpm install
+pnpm dev                             # Vite dev server
+pnpm build                           # tsc -b && vite build → dist/
+pnpm lint                            # oxlint (.oxlintrc.json)
+pnpm test                            # vitest run
+pnpm vitest run -t "<test name>"     # single test
 ```
-
-Moving to pnpm (match `/Volumes/Development/booking-system-pickleball`: `packageManager` pinned in
-`package.json`, `engines.node >= 24`, `.nvmrc` = `lts/krypton`, `.npmrc` with `engine-strict=true`).
-Once done, replace `npm` with `pnpm` above and delete `package-lock.json`.
 
 ## Architecture
 
