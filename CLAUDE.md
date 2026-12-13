@@ -3,7 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Paysheet is a React 19 + Vite SPA port of a Google Sheets monthly bills tracker (PHP and SGD).
-Published to GitHub Pages at https://earljohn004.github.io/paysheet/ (Vite `base: '/paysheet/'`).
+Published to GitHub Pages at https://earljohn004.github.io/paysheet/ (Vite `base: '/paysheet/'`) by
+`.github/workflows/pages.yml` on every push to `main`; `ci.yml` runs lint, test and build on PRs.
 The page is public: no real amounts or personal data belong in the repo (seed data in
 `src/state.ts` is labels only).
 
