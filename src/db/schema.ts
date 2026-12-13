@@ -1,5 +1,5 @@
 /**
- * Drizzle mirror of traildepot/migrations/U1797062400__paysheet_schema.sql.
+ * Drizzle mirror of traildepot/migrations/main/U1797062400__paysheet_schema.sql.
  * The SQL file is what creates the tables (in TrailBase and in the browser);
  * this file gives typed queries and row types. `db.test.ts` makes
  * sure the two agree.

@@ -1,4 +1,4 @@
--- Paysheet schema. TrailBase applies files in traildepot/migrations/ in name order.
+-- Paysheet schema. TrailBase applies files in traildepot/migrations/main/ in name order.
 -- The web app runs the same file in the browser (sql.js), so both stay in step.
 -- Rules TrailBase needs for record APIs: STRICT tables, INTEGER primary keys.
 -- Money is INTEGER cents (10.24 SGD = 1024); the app converts at the DB boundary.

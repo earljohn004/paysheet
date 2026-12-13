@@ -1,7 +1,7 @@
 # Paysheet data schema
 
-The tables are created by one SQL file, `traildepot/migrations/U1797062400__paysheet_schema.sql`.
-TrailBase runs it from its `traildepot/migrations/` folder; the web app runs the same file in the
+The tables are created by one SQL file, `traildepot/migrations/main/U1797062400__paysheet_schema.sql`.
+TrailBase runs it from its `traildepot/migrations/main/` folder; the web app runs the same file in the
 browser (SQLite via sql.js). `src/db/schema.ts` is the Drizzle ORM copy used for typed queries,
 and `npm test` checks the two still match.
 
@@ -52,25 +52,22 @@ sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
 
 ## Setting it up on TrailBase
 
-1. Copy the migration file into the server's `traildepot/migrations/` and restart TrailBase
-   (or send it `SIGHUP`).
-2. Add a record API for each table in `traildepot/config.textproto`. Paysheet is for one person,
-   so allow signed-in users only and turn off public sign-ups in the admin UI:
+The server is built from this repo's `Dockerfile` (TrailBase v0.37.5). On every start it copies
+`traildepot/migrations/main/` and `traildepot/config.textproto` into the depot, and TrailBase applies
+any new migrations. Schema and record APIs are changed here and deployed by a push, not in the
+admin UI (UI config changes are overwritten on the next deploy).
 
-   ```
-   record_apis: [
-     { name: "settings"     table_name: "settings"     acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "sections"     table_name: "sections"     acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "bill_groups"  table_name: "bill_groups"  acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "bills"        table_name: "bills"        acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "installments" table_name: "installments" acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "months"       table_name: "months"       acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
-     { name: "month_bills"  table_name: "month_bills"  acl_authenticated: [CREATE, READ, UPDATE, DELETE] }
-   ]
-   ```
-3. In the app, `src/db/trailbase.ts` has `TrailBaseRepository` and `connectTrailBase(url, email, password)`.
-   Return it from `openRepository()` in `src/db/index.ts` once there is a sign-in screen. It hasn't
-   been run against a real server yet.
+In Coolify:
+
+1. Build pack: Dockerfile, from this repo's `main` branch. Port 4000.
+2. Persistent storage: a volume mounted at `/app/traildepot` (data, users, secrets live there).
+3. On first boot the log prints the admin login (`admin@localhost`). Sign in at `/_/admin`, change it,
+   and create the one Paysheet user. `config.textproto` turns off public sign-ups and gives signed-in
+   users full access to the 7 tables; anonymous requests get 403.
+4. CORS allows `https://earljohn004.github.io` and `http://localhost:5173` (flags in the `Dockerfile`).
+
+In the app, `src/db/trailbase.ts` has `TrailBaseRepository` and `connectTrailBase(url, email, password)`.
+Return it from `openRepository()` in `src/db/index.ts` once there is a sign-in screen.
 
 ## Code map
 
@@ -79,5 +76,5 @@ sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
 - `src/db/diff.ts`: which rows changed since the last save.
 - `src/db/repository.ts`: the storage interface the app talks to.
 - `src/db/browser.ts`: storage in this browser (sql.js + Drizzle, saved in IndexedDB).
-- `src/db/trailbase.ts`: storage on TrailBase (record APIs), not switched on yet.
+- `src/db/trailbase.ts`: storage on TrailBase (record APIs), not switched on in the app yet.
 - `src/db/db.test.ts`: schema check, month history, save and load.
