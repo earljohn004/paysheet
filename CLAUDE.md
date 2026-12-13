@@ -3,7 +3,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Paysheet is a React 19 + Vite SPA port of a Google Sheets monthly bills tracker (PHP and SGD).
-Published to GitHub Pages at https://earljohn004.github.io/paysheet/ (Vite `base: '/paysheet/'`).
+Published to GitHub Pages at https://earljohn004.github.io/paysheet/ (Vite `base: '/paysheet/'`) by
+`.github/workflows/pages.yml` on every push to `main`; `ci.yml` runs lint, test and build on PRs.
 The page is public: no real amounts or personal data belong in the repo (seed data in
 `src/state.ts` is labels only).
 
@@ -61,3 +62,9 @@ commit or echo it. Use Context7 for TrailBase and library docs.
 
 - Opus plans, Sonnet executes: when dispatching execution agents, pass `model: "sonnet"`.
 - Comment style in this repo: short JSDoc / one-line comments stating the rule, plain language.
+- PRs are squash-merged, so the PR title becomes the commit on `main`: write it as a
+  [Conventional Commit](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `ci:`,
+  `docs:`, `refactor:`, `test:`; `!` for breaking). Commits inside a PR need not follow it.
+- Stacked PRs: after the lower PR is squash-merged, rebase the next one onto `main`
+  (`git rebase --onto main <lower-branch> <branch>`) and force-push, or its diff still shows the
+  lower PR's commits.
