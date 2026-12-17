@@ -1,3 +1,2 @@
 *
-!traildepot/migrations/main
-!traildepot/config.textproto
+!pb_migrations

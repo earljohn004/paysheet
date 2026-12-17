@@ -1086,3 +1086,22 @@ dialog.confirm p {
   justify-content: flex-end;
   gap: 8px;
 }
+
+.sign-in {
+  display: grid;
+  gap: 14px;
+  max-width: 340px;
+  margin: 15vh auto 0;
+  padding: 24px;
+}
+
+.sign-in h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.sign-in-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}

@@ -1,22 +1,10 @@
-import { getTableColumns } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/sql-js'
-import initSqlJs from 'sql.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMonth, initialState, removeBill, rowAmount, syncOpenMonths } from '../state'
 import type { TrackerState } from '../types'
-import { diff, isEmpty } from './diff'
+import { diff, isEmpty, TABLE_ORDER, type ChangeSet } from './diff'
 import { emptySnapshot, fromSnapshot, toSnapshot } from './mapper'
-import { MIGRATIONS } from './migrations'
-import { SQL_NAMES, TABLES, type TableName } from './schema'
-import { applyChanges, loadAll, migrate } from './sqlite'
-
-async function freshDb() {
-  const SQL = await initSqlJs()
-  const sqlite = new SQL.Database()
-  sqlite.run('PRAGMA foreign_keys = ON')
-  migrate(sqlite, MIGRATIONS)
-  return { sqlite, db: drizzle(sqlite) }
-}
+import { fromRecord, PocketBaseRepository, toRecord } from './pocketbase'
+import type { Snapshot, TableName } from './schema'
 
 /** Same as the app's update(): change a copy, then let open months follow Settings */
 function change(s: TrackerState, fn: (d: TrackerState) => void) {
@@ -26,41 +14,14 @@ function change(s: TrackerState, fn: (d: TrackerState) => void) {
   return d
 }
 
-const SQL_TYPE: Record<string, string> = {
-  SQLiteInteger: 'INTEGER',
-  SQLiteBoolean: 'INTEGER',
-  SQLiteReal: 'REAL',
-  SQLiteText: 'TEXT',
+/** What the server hands back: every row through its record body and back. */
+function roundTrip(snap: Snapshot): Snapshot {
+  const out = {} as Record<TableName, unknown[]>
+  for (const t of TABLE_ORDER) out[t] = snap[t].map((r) => fromRecord(t, toRecord(t, r)))
+  return out as unknown as Snapshot
 }
 
 afterEach(() => vi.useRealTimers())
-
-describe('schema', () => {
-  it('Drizzle schema matches the TrailBase migration, and every table is STRICT', async () => {
-    const { sqlite } = await freshDb()
-    for (const name of Object.keys(TABLES) as TableName[]) {
-      const sqlName = SQL_NAMES[name]
-      const info = sqlite.exec(`PRAGMA table_info(${sqlName})`)[0].values.map((r) => ({
-        name: String(r[1]),
-        type: String(r[2]),
-        notNull: r[3] === 1,
-        pk: r[5] === 1,
-      }))
-      const cols = Object.values(getTableColumns(TABLES[name])).map((c) => ({
-        name: c.name,
-        type: SQL_TYPE[c.columnType],
-        notNull: c.notNull || c.primary,
-        pk: c.primary,
-      }))
-      const norm = (xs: typeof info) => [...xs].sort((a, b) => a.name.localeCompare(b.name))
-      expect(norm(cols.map((c) => ({ ...c, notNull: c.pk ? false : c.notNull }))), sqlName).toEqual(
-        norm(info.map((c) => ({ ...c, notNull: c.pk ? false : c.notNull }))),
-      )
-      const strict = sqlite.exec(`SELECT strict FROM pragma_table_list WHERE name = '${sqlName}'`)[0].values[0][0]
-      expect(strict, `${sqlName} is STRICT`).toBe(1)
-    }
-  })
-})
 
 describe('month entries', () => {
   it('keep their own amounts when Settings change later', () => {
@@ -104,11 +65,10 @@ describe('month entries', () => {
   })
 })
 
-describe('browser database', () => {
-  it('saves and loads the same state through Drizzle', async () => {
+describe('records', () => {
+  it('save and load the same state', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-15T10:00:00+08:00'))
-    const { db } = await freshDb()
     let s = initialState()
     s = change(s, (d) => {
       createMonth(d, '2026-12')
@@ -123,31 +83,23 @@ describe('browser database', () => {
       })
     })
     let saved = emptySnapshot()
-    const save = (next: TrackerState) => {
-      const snap = toSnapshot(next)
-      applyChanges(db, diff(saved, snap))
-      saved = snap
-    }
-    save(s)
-    expect(fromSnapshot(loadAll(db))).toEqual(s)
+    expect(fromSnapshot(roundTrip(toSnapshot(s)))).toEqual(s)
 
     // Edits, removals and a new month go through as small changes
     vi.setSystemTime(new Date('2027-01-05T10:00:00+08:00'))
+    saved = toSnapshot(s)
     const firstBill = s.rows[0].id
     s = change(s, (d) => {
       d.months['2026-12'].bills[firstBill].paid = true
       createMonth(d, '2027-01')
       removeBill(d, d.rows[3].id)
     })
-    const changes = diff(saved, toSnapshot(s))
-    expect(isEmpty(changes)).toBe(false)
-    save(s)
-    expect(fromSnapshot(loadAll(db))).toEqual(s)
-    expect(isEmpty(diff(loadAll(db), toSnapshot(s)))).toBe(true)
+    expect(isEmpty(diff(saved, toSnapshot(s)))).toBe(false)
+    expect(fromSnapshot(roundTrip(toSnapshot(s)))).toEqual(s)
+    expect(isEmpty(diff(roundTrip(toSnapshot(s)), toSnapshot(s)))).toBe(true)
   })
 
-  it('stores money as integer cents', async () => {
-    const { db } = await freshDb()
+  it('stores money as integer cents', () => {
     let s = initialState()
     s = change(s, (d) => {
       d.defaultIncome = 10.24
@@ -159,7 +111,63 @@ describe('browser database', () => {
     expect(snap.settings[0].defaultIncome).toBe(1024)
     expect(snap.monthBills.find((b) => b.billId === Number(s.rows[0].id))!.amount).toBe(150050)
     expect(snap.months[0].adjustment).toBe(-7)
-    applyChanges(db, diff(emptySnapshot(), snap))
-    expect(fromSnapshot(loadAll(db))).toEqual(s)
+    expect(fromSnapshot(roundTrip(snap))).toEqual(s)
+  })
+
+  it('maps an empty relation to null and back', () => {
+    const row = { id: 5, item: 'x', cardBillId: null, currency: 'SGD', monthlyAmount: 1, startMonth: '2026-01', months: 2, position: 0 }
+    const rec = toRecord('installments', row)
+    expect(rec.card_bill_id).toBe('')
+    expect(rec.id).toBe('5')
+    expect(fromRecord('installments', { ...rec, collectionId: 'c', created: 'now' })).toEqual(row)
+  })
+})
+
+describe('PocketBaseRepository.apply', () => {
+  function stub() {
+    const calls: string[] = []
+    const send = vi.fn(async () => [])
+    const client = {
+      createBatch: () => ({
+        collection: (name: string) => ({
+          create: (body: Record<string, unknown>) => calls.push(`create ${name} ${JSON.stringify(body)}`),
+          update: (id: string, body: Record<string, unknown>) => calls.push(`update ${name} ${id} ${JSON.stringify(body)}`),
+          delete: (id: string) => calls.push(`delete ${name} ${id}`),
+        }),
+        send,
+      }),
+    }
+    return { calls, send, repo: new PocketBaseRepository(client as never) }
+  }
+  const none = (): ChangeSet => {
+    const c = {} as Record<TableName, { insert: unknown[]; update: unknown[]; remove: number[] }>
+    for (const t of TABLE_ORDER) c[t] = { insert: [], update: [], remove: [] }
+    return c as unknown as ChangeSet
+  }
+
+  it('queues removes children-first, then writes parents-first, and sends once', async () => {
+    const { calls, send, repo } = stub()
+    const c = none()
+    c.settings.remove = [1]
+    c.bills.remove = [2, 3]
+    c.installments.insert = [
+      { id: 7, item: 'Phone', cardBillId: null, currency: 'SGD', monthlyAmount: 1000, startMonth: '2026-11', months: 6, position: 0 },
+    ]
+    c.sections.update = [{ id: 4, name: 'Home', position: 1, archived: false }]
+    await repo.apply(c)
+    expect(calls).toEqual([
+      'delete bills 2',
+      'delete bills 3',
+      'delete settings 1',
+      'update sections 4 {"name":"Home","position":1,"archived":false}',
+      'create installments {"id":"7","item":"Phone","card_bill_id":"","currency":"SGD","monthly_amount":1000,"start_month":"2026-11","months":6,"position":0}',
+    ])
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not call send for an empty change set', async () => {
+    const { send, repo } = stub()
+    await repo.apply(none())
+    expect(send).not.toHaveBeenCalled()
   })
 })
