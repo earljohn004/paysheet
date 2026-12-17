@@ -500,6 +500,16 @@ button {
   color: #4b5563;
 }
 
+.inst-filter {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.inst-filter button {
+  white-space: nowrap;
+}
+
 .segmented button[aria-checked='true'] {
   background: #fff;
   color: #111827;
