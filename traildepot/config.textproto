@@ -1,0 +1,20 @@
+# TrailBase config for Paysheet. Copied over the server's config on every deploy (see Dockerfile),
+# so edit it here, not in the admin UI.
+# schema: https://github.com/trailbaseio/trailbase/blob/v0.37.5/crates/core/proto/config.proto
+server {
+  application_name: "Paysheet"
+  site_url: "https://paysheet.spot-locker.com"
+}
+auth {
+  # One user, created in the admin UI. No public sign-ups.
+  disable_password_auth: true
+}
+record_apis: [
+  { name: "settings"     table_name: "settings"     acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "sections"     table_name: "sections"     acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "bill_groups"  table_name: "bill_groups"  acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "bills"        table_name: "bills"        acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "installments" table_name: "installments" acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "months"       table_name: "months"       acl_authenticated: [CREATE, READ, UPDATE, DELETE] },
+  { name: "month_bills"  table_name: "month_bills"  acl_authenticated: [CREATE, READ, UPDATE, DELETE] }
+]

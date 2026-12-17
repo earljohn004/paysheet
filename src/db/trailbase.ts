@@ -1,9 +1,9 @@
 /**
  * Storage on a TrailBase server, through its record APIs.
  *
- * Not switched on yet. To use it: run the migration in traildepot/migrations on the
- * server, add record APIs for each table (see docs/schema.md), sign in, then pass
- * this repository to the app instead of the browser one (src/db/index.ts).
+ * Not switched on in the app yet. The server gets its tables and record APIs from the
+ * Dockerfile deploy (see docs/schema.md). To use it: sign in, then return this repository
+ * from openRepository() instead of the browser one (src/db/index.ts).
  */
 import { getTableColumns, type Column } from 'drizzle-orm'
 import type { Client } from 'trailbase'

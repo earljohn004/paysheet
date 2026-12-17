@@ -1,7 +1,7 @@
 /**
- * Drizzle mirror of traildepot/migrations/U1797062400__paysheet_schema.sql.
+ * Drizzle mirror of traildepot/migrations/main/U1797062400__paysheet_schema.sql.
  * The SQL file is what creates the tables (in TrailBase and in the browser);
- * this file gives typed queries and row types. `npm run check:schema` makes
+ * this file gives typed queries and row types. `db.test.ts` makes
  * sure the two agree.
  */
 import { sql } from 'drizzle-orm'
@@ -13,7 +13,7 @@ const currency = (name: string) => text(name, { enum: ['SGD', 'PHP'] }).notNull(
 export const settings = sqliteTable('settings', {
   id: integer('id').primaryKey(),
   rate: real('rate').notNull().default(0),
-  defaultIncome: real('default_income').notNull().default(0),
+  defaultIncome: integer('default_income').notNull().default(0),
 })
 
 export const sections = sqliteTable('sections', {
@@ -47,7 +47,7 @@ export const bills = sqliteTable(
       .references(() => billGroups.id),
     label: text('label').notNull(),
     mode: text('mode', { enum: ['monthly', 'fixed', 'card'] }).notNull(),
-    defaultAmount: real('default_amount').notNull().default(0),
+    defaultAmount: integer('default_amount').notNull().default(0),
     position: integer('position').notNull().default(0),
     archived: flag('archived'),
   },
@@ -59,7 +59,7 @@ export const installments = sqliteTable('installments', {
   item: text('item').notNull().default(''),
   cardBillId: integer('card_bill_id').references(() => bills.id, { onDelete: 'set null' }),
   currency: currency('currency'),
-  monthlyAmount: real('monthly_amount').notNull().default(0),
+  monthlyAmount: integer('monthly_amount').notNull().default(0),
   startMonth: text('start_month').notNull(),
   months: integer('months').notNull().default(1),
   position: integer('position').notNull().default(0),
@@ -68,8 +68,8 @@ export const installments = sqliteTable('installments', {
 export const months = sqliteTable('months', {
   id: integer('id').primaryKey(),
   month: text('month').notNull().unique(),
-  income: real('income').notNull().default(0),
-  adjustment: real('adjustment').notNull().default(0),
+  income: integer('income').notNull().default(0),
+  adjustment: integer('adjustment').notNull().default(0),
   rate: real('rate').notNull().default(0),
   otherSgdPaid: flag('other_sgd_paid'),
   otherPhpPaid: flag('other_php_paid'),
@@ -88,7 +88,7 @@ export const monthBills = sqliteTable(
     billId: integer('bill_id')
       .notNull()
       .references(() => bills.id),
-    amount: real('amount').notNull().default(0),
+    amount: integer('amount').notNull().default(0),
     currency: currency('currency'),
     paid: flag('paid'),
   },

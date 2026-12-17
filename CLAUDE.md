@@ -33,11 +33,11 @@ explains them in prose.
 chosen in `openRepository()` (`db/index.ts`):
 - `BrowserRepository` (current): sql.js SQLite in WASM, queried via Drizzle, file saved to
   IndexedDB on a 400 ms debounce and on pagehide.
-- `TrailBaseRepository` (written, never run against a real server): TrailBase record APIs via the
+- `TrailBaseRepository` (written, tested against a local v0.37.5 container; not switched on in the app): TrailBase record APIs via the
   `trailbase` client. No cross-table transactions, so removes go children-first and writes
   parents-first using `TABLE_ORDER`.
 
-**One SQL source of truth.** `traildepot/migrations/U<timestamp>__*.sql` is what TrailBase runs
+**One SQL source of truth.** `traildepot/migrations/main/U<timestamp>__*.sql` is what TrailBase runs
 server-side, and `db/migrations.ts` bundles the same files with `import.meta.glob` so the browser DB
 runs identical SQL (tracked in `_paysheet_migrations`). `db/schema.ts` is a hand-kept Drizzle copy;
 `db.test.ts` fails if it drifts from the migration. A schema change = new migration file + matching
@@ -53,10 +53,11 @@ dependency order.
 
 ## Backend: TrailBase
 
-Self-hosted TrailBase on Coolify at https://paysheet.spot-locker.com/. Record API config and
-ACLs (authenticated-only, sign-ups off) are in `docs/schema.md` → "Setting it up on TrailBase".
-`.env` holds `PAYSHEET_MCP_TOKEN` for TrailBase's built-in MCP server; it is gitignored, never
-commit or echo it. Use Context7 for TrailBase and library docs.
+Self-hosted TrailBase on Coolify at https://paysheet.spot-locker.com/. Coolify builds the root
+`Dockerfile`, which copies `traildepot/migrations/main/` and `traildepot/config.textproto` (record
+APIs, sign-ups off) into the depot volume on each start; TrailBase applies new migrations at boot.
+Schema and API changes ship by pushing to `main`, not through the admin UI. See `docs/schema.md`.
+`.env` is gitignored; never commit or echo it. Use Context7 for TrailBase and library docs.
 
 ## Working rules
 

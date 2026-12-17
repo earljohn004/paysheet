@@ -1,5 +1,5 @@
 /** The TrailBase migration files, bundled so the browser database runs the very same SQL. */
-const files = import.meta.glob('../../traildepot/migrations/*.sql', {
+const files = import.meta.glob('../../traildepot/migrations/main/*.sql', {
   query: '?raw',
   import: 'default',
   eager: true,

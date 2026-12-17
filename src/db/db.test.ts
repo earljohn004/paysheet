@@ -145,4 +145,21 @@ describe('browser database', () => {
     expect(fromSnapshot(loadAll(db))).toEqual(s)
     expect(isEmpty(diff(loadAll(db), toSnapshot(s)))).toBe(true)
   })
+
+  it('stores money as integer cents', async () => {
+    const { db } = await freshDb()
+    let s = initialState()
+    s = change(s, (d) => {
+      d.defaultIncome = 10.24
+      createMonth(d, '2026-12')
+      d.months['2026-12'].bills[d.rows[0].id].amount = 1500.5
+      d.months['2026-12'].adjustment = -0.07
+    })
+    const snap = toSnapshot(s)
+    expect(snap.settings[0].defaultIncome).toBe(1024)
+    expect(snap.monthBills.find((b) => b.billId === Number(s.rows[0].id))!.amount).toBe(150050)
+    expect(snap.months[0].adjustment).toBe(-7)
+    applyChanges(db, diff(emptySnapshot(), snap))
+    expect(fromSnapshot(loadAll(db))).toEqual(s)
+  })
 })

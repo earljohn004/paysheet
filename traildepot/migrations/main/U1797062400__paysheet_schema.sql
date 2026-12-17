@@ -1,13 +1,14 @@
--- Paysheet schema. TrailBase applies files in traildepot/migrations/ in name order.
+-- Paysheet schema. TrailBase applies files in traildepot/migrations/main/ in name order.
 -- The web app runs the same file in the browser (sql.js), so both stay in step.
 -- Rules TrailBase needs for record APIs: STRICT tables, INTEGER primary keys.
+-- Money is INTEGER cents (10.24 SGD = 1024); the app converts at the DB boundary.
 -- Ids are made by the app (time-based numbers), so records can be created offline.
 
 -- One row (id = 1): values used when a new month entry is created.
 CREATE TABLE IF NOT EXISTS settings (
   id             INTEGER PRIMARY KEY,
   rate           REAL    NOT NULL DEFAULT 0,      -- 1 SGD in PHP
-  default_income REAL    NOT NULL DEFAULT 0       -- SGD
+  default_income INTEGER NOT NULL DEFAULT 0       -- SGD cents
 ) STRICT;
 
 -- Headings on the Bills page, like "Fixed".
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS bills (
   group_id       INTEGER NOT NULL REFERENCES bill_groups (id),
   label          TEXT    NOT NULL,
   mode           TEXT    NOT NULL CHECK (mode IN ('monthly', 'fixed', 'card')),
-  default_amount REAL    NOT NULL DEFAULT 0,      -- in the group's currency
+  default_amount INTEGER NOT NULL DEFAULT 0,      -- cents, in the group's currency
   position       INTEGER NOT NULL DEFAULT 0,
   archived       INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1))
 ) STRICT;
@@ -46,7 +47,7 @@ CREATE TABLE IF NOT EXISTS installments (
   item           TEXT    NOT NULL DEFAULT '',
   card_bill_id   INTEGER REFERENCES bills (id) ON DELETE SET NULL,
   currency       TEXT    NOT NULL CHECK (currency IN ('SGD', 'PHP')),
-  monthly_amount REAL    NOT NULL DEFAULT 0,
+  monthly_amount INTEGER NOT NULL DEFAULT 0,      -- cents
   start_month    TEXT    NOT NULL CHECK (start_month GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]'),
   months         INTEGER NOT NULL DEFAULT 1 CHECK (months >= 0),
   position       INTEGER NOT NULL DEFAULT 0
@@ -56,8 +57,8 @@ CREATE TABLE IF NOT EXISTS installments (
 CREATE TABLE IF NOT EXISTS months (
   id             INTEGER PRIMARY KEY,
   month          TEXT    NOT NULL UNIQUE CHECK (month GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]'),
-  income         REAL    NOT NULL DEFAULT 0,      -- SGD
-  adjustment     REAL    NOT NULL DEFAULT 0,      -- SGD
+  income         INTEGER NOT NULL DEFAULT 0,      -- SGD cents
+  adjustment     INTEGER NOT NULL DEFAULT 0,      -- SGD cents
   rate           REAL    NOT NULL DEFAULT 0,      -- 1 SGD in PHP for this month
   other_sgd_paid INTEGER NOT NULL DEFAULT 0 CHECK (other_sgd_paid IN (0, 1)), -- installments with no card
   other_php_paid INTEGER NOT NULL DEFAULT 0 CHECK (other_php_paid IN (0, 1)),
@@ -70,7 +71,7 @@ CREATE TABLE IF NOT EXISTS month_bills (
   id       INTEGER PRIMARY KEY,
   month_id INTEGER NOT NULL REFERENCES months (id) ON DELETE CASCADE,
   bill_id  INTEGER NOT NULL REFERENCES bills (id),
-  amount   REAL    NOT NULL DEFAULT 0,            -- unused for card bills (they sum installments)
+  amount   INTEGER NOT NULL DEFAULT 0,            -- cents; unused for card bills (they sum installments)
   currency TEXT    NOT NULL CHECK (currency IN ('SGD', 'PHP')),
   paid     INTEGER NOT NULL DEFAULT 0 CHECK (paid IN (0, 1)),
   UNIQUE (month_id, bill_id)

@@ -14,7 +14,7 @@ import { applyChanges, loadAll, migrate } from './sqlite'
 
 const IDB_NAME = 'paysheet'
 const IDB_STORE = 'files'
-const IDB_KEY = 'paysheet.sqlite'
+const IDB_KEY = 'paysheet-v2.sqlite'
 
 function idb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
