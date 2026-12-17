@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
 import { SettingsView } from './Settings'
 import {
@@ -78,6 +78,25 @@ export default function App() {
       return draft
     })
 
+  /** Live rate: becomes the Settings rate, and the viewed month's rate when asked */
+  const fetchRate = async (forMonth?: MonthKey) => {
+    setRateStatus('loading')
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/SGD')
+      const data = await res.json()
+      const php = data?.rates?.PHP
+      if (typeof php !== 'number') throw new Error('no rate')
+      const rate = Math.round(php * 10000) / 10000
+      update((d) => {
+        d.rate = rate
+        if (forMonth && d.months[forMonth]) d.months[forMonth].rate = rate
+      })
+      setRateStatus('live')
+    } catch {
+      setRateStatus('failed')
+    }
+  }
+
   /* Load after sign-in */
   useEffect(() => {
     if (!signedIn) return
@@ -91,6 +110,7 @@ export default function App() {
         const state = fromSnapshot(snap) ?? initialState()
         setS(state)
         if (!hasMonth(state, currentKey())) setAsk(currentKey())
+        fetchRate()
       })
       .catch((e) => {
         if (!live) return
@@ -139,31 +159,6 @@ export default function App() {
     update((d) => createMonth(d, key))
     setAsk(null)
   }
-
-  /** Live rate: becomes the Settings rate, and the viewed month's rate when asked */
-  const fetchRate = async (forMonth?: MonthKey) => {
-    setRateStatus('loading')
-    try {
-      const res = await fetch('https://open.er-api.com/v6/latest/SGD')
-      const data = await res.json()
-      const php = data?.rates?.PHP
-      if (typeof php !== 'number') throw new Error('no rate')
-      const rate = Math.round(php * 10000) / 10000
-      update((d) => {
-        d.rate = rate
-        if (forMonth && d.months[forMonth]) d.months[forMonth].rate = rate
-      })
-      setRateStatus('live')
-    } catch {
-      setRateStatus('failed')
-    }
-  }
-
-  const loaded = s !== null
-  useEffect(() => {
-    if (loaded) fetchRate()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded])
 
   if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />
 
@@ -435,43 +430,44 @@ function MonthView(props: {
 
   return (
     <main>
-      <section className="summary">
-        <div className="card stat income">
-          <span className="stat-label">Income</span>
-          <div className="stat-input">
-            <span>S$</span>
-            <NumInput
-              value={sum.income}
-              ariaLabel="Income in SGD"
-              onChange={(v) =>
-                update((d) => {
-                  d.months[month].income = v
-                })
-              }
-            />
-          </div>
-        </div>
-        <div className="card stat expenses">
-          <span className="stat-label">Expenses</span>
-          <span className="stat-value">{fmtSgd(sum.expenses)}</span>
-          {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
-        </div>
-        <div className={`card stat net ${sum.net < 0 ? 'neg' : ''}`}>
+      <section className="card hero">
+        <div className={`hero-net ${sum.net < 0 ? 'neg' : ''}`}>
           <span className="stat-label">Net</span>
-          <span className="stat-value">{fmtSgd(sum.net)}</span>
+          <span className="hero-value">{fmtSgd(sum.net)}</span>
           <span className="stat-sub">{(sum.pct * 100).toFixed(2)}% of income</span>
         </div>
-      </section>
-
-      <section className="card progress">
-        <div className="row-between">
-          <strong>
-            {sum.paidCount} of {sum.count} bills paid
-          </strong>
-          <span className="muted">{fmtSgd(sum.bills - sum.paid)} left to pay</span>
+        <div className="hero-side">
+          <div className="hero-fig income">
+            <span className="stat-label">Income</span>
+            <div className="stat-input">
+              <span>S$</span>
+              <NumInput
+                value={sum.income}
+                ariaLabel="Income in SGD"
+                onChange={(v) =>
+                  update((d) => {
+                    d.months[month].income = v
+                  })
+                }
+              />
+            </div>
+          </div>
+          <div className="hero-fig expenses">
+            <span className="stat-label">Expenses</span>
+            <span className="stat-value">{fmtSgd(sum.expenses)}</span>
+            {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
+          </div>
         </div>
-        <div className="bar" aria-hidden>
-          <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
+        <div className="hero-progress">
+          <div className="row-between">
+            <strong>
+              {sum.paidCount} of {sum.count} bills paid
+            </strong>
+            <span className="muted">{fmtSgd(sum.bills - sum.paid)} left to pay</span>
+          </div>
+          <div className="bar" aria-hidden>
+            <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
+          </div>
         </div>
       </section>
 
@@ -600,7 +596,9 @@ function GroupCard(props: {
             <li key={id} className={`bill ${paid ? 'paid' : ''}`}>
               <button className="bill-toggle" role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
                 <span className="check" aria-hidden>
-                  {paid ? '✓' : ''}
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
                 </span>
                 <span className="bill-text">
                   <span className="bill-name">{virtual ? 'Other installments' : row?.label}</span>
@@ -811,13 +809,12 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
 
 function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
   const ref = useRef<T>(null)
-  const cb = useRef(onOutside)
-  cb.current = onOutside
+  const onOut = useEffectEvent(onOutside)
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) cb.current()
+      if (ref.current && !ref.current.contains(e.target as Node)) onOut()
     }
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && cb.current()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onOut()
     document.addEventListener('mousedown', h)
     document.addEventListener('keydown', k)
     return () => {

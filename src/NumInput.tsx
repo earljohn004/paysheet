@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 interface Props {
   value: number
@@ -10,12 +10,9 @@ interface Props {
 
 /** A number box that lets you type freely and only commits valid numbers. */
 export function NumInput({ value, onChange, className, placeholder = '0', ariaLabel }: Props) {
-  const [text, setText] = useState(value ? String(value) : '')
-  const [focused, setFocused] = useState(false)
-
-  useEffect(() => {
-    if (!focused) setText(value ? String(value) : '')
-  }, [value, focused])
+  // Text being typed while focused; null shows the committed value.
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? (value ? String(value) : '')
 
   return (
     <input
@@ -25,13 +22,13 @@ export function NumInput({ value, onChange, className, placeholder = '0', ariaLa
       placeholder={placeholder}
       aria-label={ariaLabel}
       onFocus={(e) => {
-        setFocused(true)
+        setDraft(text)
         e.currentTarget.select()
       }}
-      onBlur={() => setFocused(false)}
+      onBlur={() => setDraft(null)}
       onChange={(e) => {
         const raw = e.target.value
-        setText(raw)
+        setDraft(raw)
         const cleaned = raw.replace(/,/g, '').trim()
         if (cleaned === '' || cleaned === '-') return onChange(0)
         const n = Number(cleaned)
