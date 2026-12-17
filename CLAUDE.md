@@ -14,10 +14,13 @@ The page is public: no real amounts or personal data belong in the repo (seed da
 pnpm install
 pnpm dev                             # Vite dev server
 pnpm build                           # tsc -b && vite build → dist/
-pnpm lint                            # oxlint (.oxlintrc.json)
+pnpm lint                            # oxlint (.oxlintrc.json); warnings fail it (--deny-warnings)
 pnpm test                            # vitest run
 pnpm vitest run -t "<test name>"     # single test
 ```
+
+A Husky `pre-push` hook (`.husky/pre-push`) runs `pnpm lint`, `pnpm test` and `pnpm build`, the same
+checks as CI. `pnpm install` sets it up through the `prepare` script.
 
 ## Architecture
 

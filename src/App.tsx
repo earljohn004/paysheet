@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
 import { SettingsView } from './Settings'
 import {
@@ -78,6 +78,25 @@ export default function App() {
       return draft
     })
 
+  /** Live rate: becomes the Settings rate, and the viewed month's rate when asked */
+  const fetchRate = async (forMonth?: MonthKey) => {
+    setRateStatus('loading')
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/SGD')
+      const data = await res.json()
+      const php = data?.rates?.PHP
+      if (typeof php !== 'number') throw new Error('no rate')
+      const rate = Math.round(php * 10000) / 10000
+      update((d) => {
+        d.rate = rate
+        if (forMonth && d.months[forMonth]) d.months[forMonth].rate = rate
+      })
+      setRateStatus('live')
+    } catch {
+      setRateStatus('failed')
+    }
+  }
+
   /* Load after sign-in */
   useEffect(() => {
     if (!signedIn) return
@@ -91,6 +110,7 @@ export default function App() {
         const state = fromSnapshot(snap) ?? initialState()
         setS(state)
         if (!hasMonth(state, currentKey())) setAsk(currentKey())
+        fetchRate()
       })
       .catch((e) => {
         if (!live) return
@@ -139,31 +159,6 @@ export default function App() {
     update((d) => createMonth(d, key))
     setAsk(null)
   }
-
-  /** Live rate: becomes the Settings rate, and the viewed month's rate when asked */
-  const fetchRate = async (forMonth?: MonthKey) => {
-    setRateStatus('loading')
-    try {
-      const res = await fetch('https://open.er-api.com/v6/latest/SGD')
-      const data = await res.json()
-      const php = data?.rates?.PHP
-      if (typeof php !== 'number') throw new Error('no rate')
-      const rate = Math.round(php * 10000) / 10000
-      update((d) => {
-        d.rate = rate
-        if (forMonth && d.months[forMonth]) d.months[forMonth].rate = rate
-      })
-      setRateStatus('live')
-    } catch {
-      setRateStatus('failed')
-    }
-  }
-
-  const loaded = s !== null
-  useEffect(() => {
-    if (loaded) fetchRate()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded])
 
   if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />
 
@@ -814,13 +809,12 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
 
 function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
   const ref = useRef<T>(null)
-  const cb = useRef(onOutside)
-  cb.current = onOutside
+  const onOut = useEffectEvent(onOutside)
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) cb.current()
+      if (ref.current && !ref.current.contains(e.target as Node)) onOut()
     }
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && cb.current()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onOut()
     document.addEventListener('mousedown', h)
     document.addEventListener('keydown', k)
     return () => {
