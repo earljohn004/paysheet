@@ -652,8 +652,21 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
     })
 
   const cards = cardRows(s)
-  const active = s.installments.filter((i) => installmentPayment(i, month) !== null)
-  const later = s.installments.filter((i) => installmentPayment(i, month) === null)
+  const [cardFilter, setCardFilter] = useState<string>('all')
+  // '' means "No card", same rule as the Card select.
+  const keyOf = (i: Installment) => (cards.some((c) => c.id === i.cardRowId) ? i.cardRowId : '')
+  const options = [
+    { key: 'all', label: 'All', n: s.installments.length },
+    ...cards
+      .map((c) => ({ key: c.id, label: c.label, n: s.installments.filter((i) => keyOf(i) === c.id).length }))
+      .filter((o) => o.n > 0),
+  ]
+  const noCardCount = s.installments.filter((i) => keyOf(i) === '').length
+  if (noCardCount > 0) options.push({ key: '', label: 'No card', n: noCardCount })
+  const filterKey = options.some((o) => o.key === cardFilter) ? cardFilter : 'all'
+  const shown = filterKey === 'all' ? s.installments : s.installments.filter((i) => keyOf(i) === filterKey)
+  const active = shown.filter((i) => installmentPayment(i, month) !== null)
+  const later = shown.filter((i) => installmentPayment(i, month) === null)
 
   const card = (i: Installment) => {
     const n = installmentPayment(i, month)
@@ -757,6 +770,15 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
         Each installment adds to its card's bill on the Bills page for the months it's charged. Pick which
         bills are cards in Settings.
       </p>
+      {options.length >= 3 && (
+        <div className="segmented inst-filter" role="radiogroup" aria-label="Card">
+          {options.map((o) => (
+            <button key={o.key} role="radio" aria-checked={filterKey === o.key} onClick={() => setCardFilter(o.key)}>
+              {o.label} <span className="muted">{o.n}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {active.map(card)}
       {later.length > 0 && <h3 className="sub-head">Not charged this month</h3>}
@@ -766,7 +788,7 @@ function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthK
         className="add-btn big"
         onClick={() =>
           update((d) => {
-            const first = cards[0]
+            const first = filterKey === 'all' ? cards[0] : cards.find((c) => c.id === filterKey)
             d.installments.push({
               id: uid('i'),
               item: '',
