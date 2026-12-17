@@ -435,43 +435,44 @@ function MonthView(props: {
 
   return (
     <main>
-      <section className="summary">
-        <div className="card stat income">
-          <span className="stat-label">Income</span>
-          <div className="stat-input">
-            <span>S$</span>
-            <NumInput
-              value={sum.income}
-              ariaLabel="Income in SGD"
-              onChange={(v) =>
-                update((d) => {
-                  d.months[month].income = v
-                })
-              }
-            />
-          </div>
-        </div>
-        <div className="card stat expenses">
-          <span className="stat-label">Expenses</span>
-          <span className="stat-value">{fmtSgd(sum.expenses)}</span>
-          {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
-        </div>
-        <div className={`card stat net ${sum.net < 0 ? 'neg' : ''}`}>
+      <section className="card hero">
+        <div className={`hero-net ${sum.net < 0 ? 'neg' : ''}`}>
           <span className="stat-label">Net</span>
-          <span className="stat-value">{fmtSgd(sum.net)}</span>
+          <span className="hero-value">{fmtSgd(sum.net)}</span>
           <span className="stat-sub">{(sum.pct * 100).toFixed(2)}% of income</span>
         </div>
-      </section>
-
-      <section className="card progress">
-        <div className="row-between">
-          <strong>
-            {sum.paidCount} of {sum.count} bills paid
-          </strong>
-          <span className="muted">{fmtSgd(sum.bills - sum.paid)} left to pay</span>
+        <div className="hero-side">
+          <div className="hero-fig income">
+            <span className="stat-label">Income</span>
+            <div className="stat-input">
+              <span>S$</span>
+              <NumInput
+                value={sum.income}
+                ariaLabel="Income in SGD"
+                onChange={(v) =>
+                  update((d) => {
+                    d.months[month].income = v
+                  })
+                }
+              />
+            </div>
+          </div>
+          <div className="hero-fig expenses">
+            <span className="stat-label">Expenses</span>
+            <span className="stat-value">{fmtSgd(sum.expenses)}</span>
+            {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
+          </div>
         </div>
-        <div className="bar" aria-hidden>
-          <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
+        <div className="hero-progress">
+          <div className="row-between">
+            <strong>
+              {sum.paidCount} of {sum.count} bills paid
+            </strong>
+            <span className="muted">{fmtSgd(sum.bills - sum.paid)} left to pay</span>
+          </div>
+          <div className="bar" aria-hidden>
+            <div className="bar-fill" style={{ width: `${pctPaid}%` }} />
+          </div>
         </div>
       </section>
 
@@ -600,7 +601,9 @@ function GroupCard(props: {
             <li key={id} className={`bill ${paid ? 'paid' : ''}`}>
               <button className="bill-toggle" role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
                 <span className="check" aria-hidden>
-                  {paid ? '✓' : ''}
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
                 </span>
                 <span className="bill-text">
                   <span className="bill-name">{virtual ? 'Other installments' : row?.label}</span>

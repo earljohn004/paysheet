@@ -60,6 +60,21 @@ changes ship by pushing to `main`, not through the dashboard. Every collection's
 `.env` is gitignored; never commit or echo it. Use Context7 for PocketBase docs (library ids
 `/websites/pocketbase_io` and `/pocketbase/js-sdk`).
 
+## Design
+
+"Ledger" look: Fraunces for headings and big numbers, Instrument Sans for body (Google Fonts link in
+`index.html`), tabular figures for all money. Colours are tokens in `:root` of `src/index.css`; use
+them, not hard-coded hex. The palette is cool slate, chosen to be easy on the eyes (no warm/yellow
+paper):
+
+- Surfaces: `--paper #eef1f4` (page), `--card #f9fafb` (off-white, not pure white), `--well #eef1f4`, `--tint #e1e6ec`
+- Text and lines: `--ink #1c2430`, `--ink-soft #3a4554`, `--muted #5f6b7a`, `--line #dde2e8`, `--line-strong #c3cbd5`
+- Accent: `--accent #1f5d4a` (deep green), `--accent-soft #dcebe6`; `--good #2f7d5b`, `--bad #b3412e`
+- Paid row (dark, like the original sheet): `--paid #2b323c`, `--paid-line #3c4550`, `--paid-text #e6eaef`, `--paid-muted #a9b3bf`; checkbox fill `--check #5fb08f` with the tick in `--paid`
+
+The paid checkbox is the key element: a large square that fills and draws its tick, while the row
+turns dark. Respect `prefers-reduced-motion`.
+
 ## Working rules
 
 - Opus plans, Sonnet executes: when dispatching execution agents, pass `model: "sonnet"`.
