@@ -1,5 +1,5 @@
 /** Works out which rows changed between two snapshots, table by table. */
-import { TABLES, type Snapshot, type TableName } from './schema'
+import { COLLECTIONS, type Snapshot, type TableName } from './schema'
 
 export interface TableChanges<R> {
   insert: R[]
@@ -9,7 +9,7 @@ export interface TableChanges<R> {
 export type ChangeSet = { [K in TableName]: TableChanges<Snapshot[K][number]> }
 
 /** Parents first: insert and update in this order, remove in reverse. */
-export const TABLE_ORDER = Object.keys(TABLES) as TableName[]
+export const TABLE_ORDER = Object.keys(COLLECTIONS) as TableName[]
 
 function tableDiff<R extends { id: number }>(prev: R[], next: R[]): TableChanges<R> {
   const before = new Map(prev.map((r) => [r.id, r]))

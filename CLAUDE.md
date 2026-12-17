@@ -30,34 +30,35 @@ following Settings while past months stay frozen) live in `src/state.ts`; `docs/
 explains them in prose.
 
 **Storage is behind `PaysheetRepository`** (`db/repository.ts`: `load()` + `apply(changeSet)`),
-chosen in `openRepository()` (`db/index.ts`):
-- `BrowserRepository` (current): sql.js SQLite in WASM, queried via Drizzle, file saved to
-  IndexedDB on a 400 ms debounce and on pagehide.
-- `TrailBaseRepository` (written, tested against a local v0.37.5 container; not switched on in the app): TrailBase record APIs via the
-  `trailbase` client. No cross-table transactions, so removes go children-first and writes
-  parents-first using `TABLE_ORDER`.
+opened by `openRepository()` (`db/index.ts`). The only implementation is `PocketBaseRepository`
+(`db/pocketbase.ts`): `load()` reads each collection with `getFullList`; `apply()` sends one batch
+request (one server transaction), removes children-first, then creates/updates parents-first in
+`COLLECTIONS` order. Sign-in is required: `SignIn.tsx` + `isSignedIn`/`signIn`/`signOut` in
+`db/index.ts`; the session persists in localStorage and `openRepository()` refreshes it first
+(expired → back to sign-in). Server URL from `VITE_POCKETBASE_URL`. No local copy of the data is
+kept in the browser.
 
-**One SQL source of truth.** `traildepot/migrations/main/U<timestamp>__*.sql` is what TrailBase runs
-server-side, and `db/migrations.ts` bundles the same files with `import.meta.glob` so the browser DB
-runs identical SQL (tracked in `_paysheet_migrations`). `db/schema.ts` is a hand-kept Drizzle copy;
-`db.test.ts` fails if it drifts from the migration. A schema change = new migration file + matching
-`schema.ts` edit.
+**Schema source of truth.** `pb_migrations/<unix ts>_*.js` is what PocketBase runs at boot.
+`db/schema.ts` is the app's copy (row types, `COLLECTIONS`, `FIELDS`); `db/migration.test.ts` fails
+if the migration's fields drift from `FIELDS`. A schema change = new migration file + matching
+`schema.ts` edit. Keep new collections in parent→child order in `COLLECTIONS`.
 
-**Table/ID constraints from TrailBase:** every table is `STRICT` with an `INTEGER PRIMARY KEY`
-(required for record APIs). IDs are generated client-side by `uid()` in `state.ts` (time-based
-integers, strings in app state, numbers in the DB) so rows never get renumbered between storages.
-`TABLES` key order in `schema.ts` is the parent→child order used for writes; keep new tables in
-dependency order.
+**ID rule:** IDs are generated client-side by `uid()` in `state.ts` (time-based, 16 digits; numbers
+in `Snapshot`, strings in app state and on the server). Every collection's `id` field is overridden
+to pattern `^[0-9]+$`, length 1-20, so PocketBase accepts them.
 
 **Live FX rate** is fetched from `open.er-api.com` on load (`fetchRate` in `App.tsx`).
 
-## Backend: TrailBase
+## Backend: PocketBase
 
-Self-hosted TrailBase on Coolify at https://paysheet.spot-locker.com/. Coolify builds the root
-`Dockerfile`, which copies `traildepot/migrations/main/` and `traildepot/config.textproto` (record
-APIs, sign-ups off) into the depot volume on each start; TrailBase applies new migrations at boot.
-Schema and API changes ship by pushing to `main`, not through the admin UI. See `docs/schema.md`.
-`.env` is gitignored; never commit or echo it. Use Context7 for TrailBase and library docs.
+Self-hosted PocketBase v0.42.2 on Coolify at https://pocketbase.sargsrank.com. Coolify builds the
+root `Dockerfile` (coollabsio PocketBase image + `pb_migrations/`); volumes `pocketbase-data` →
+`/app/pb_data` and `pocketbase-hooks` → `/app/pb_hooks`. New migrations apply at boot, so schema
+changes ship by pushing to `main`, not through the dashboard. Every collection's API rules are
+`@request.auth.id != ""`; public sign-ups are off, the one user is created by hand in the dashboard
+(`/_/`). See `docs/schema.md`.
+`.env` is gitignored; never commit or echo it. Use Context7 for PocketBase docs (library ids
+`/websites/pocketbase_io` and `/pocketbase/js-sdk`).
 
 ## Working rules
 

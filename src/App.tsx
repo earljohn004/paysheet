@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { NumInput } from './NumInput'
 import { SettingsView } from './Settings'
-import { diff, emptySnapshot, fromSnapshot, isEmpty, openRepository, toSnapshot, type PaysheetRepository } from './db'
+import {
+  diff,
+  emptySnapshot,
+  fromSnapshot,
+  isEmpty,
+  isSignedIn,
+  openRepository,
+  signOut,
+  toSnapshot,
+  type PaysheetRepository,
+} from './db'
+import { SignIn } from './SignIn'
 import { curSymbol, fmt, fmtPhp, fmtSgd } from './format'
 import {
   MONTH_NAMES,
@@ -43,7 +54,10 @@ export type Update = (fn: (d: TrackerState) => void) => void
 
 type SaveStatus = 'saved' | 'saving' | 'error'
 
+const isAuthError = (e: unknown) => [401, 403].includes((e as { status?: number })?.status ?? 0)
+
 export default function App() {
+  const [signedIn, setSignedIn] = useState(isSignedIn)
   const [s, setS] = useState<TrackerState | null>(null)
   const [loadError, setLoadError] = useState('')
   const [view, setView] = useState<View>('month')
@@ -64,8 +78,9 @@ export default function App() {
       return draft
     })
 
-  /* Load once */
+  /* Load after sign-in */
   useEffect(() => {
+    if (!signedIn) return
     let live = true
     openRepository()
       .then(async (r) => {
@@ -77,11 +92,15 @@ export default function App() {
         setS(state)
         if (!hasMonth(state, currentKey())) setAsk(currentKey())
       })
-      .catch((e) => setLoadError(String(e?.message ?? e)))
+      .catch((e) => {
+        if (!live) return
+        if (isAuthError(e)) setSignedIn(false)
+        else setLoadError(String(e?.message ?? e))
+      })
     return () => {
       live = false
     }
-  }, [])
+  }, [signedIn])
 
   /* Save every change */
   useEffect(() => {
@@ -96,10 +115,20 @@ export default function App() {
       .then(() => r.apply(changes))
       .then(() => setSaveStatus('saved'))
       .catch((e) => {
+        if (isAuthError(e)) return setSignedIn(false)
         console.error(e)
         setSaveStatus('error')
       })
   }, [s])
+
+  const logOut = () => {
+    signOut()
+    repo.current = null
+    saved.current = emptySnapshot()
+    setS(null)
+    setLoadError('')
+    setSignedIn(false)
+  }
 
   const goTo = (key: MonthKey) => {
     setMonth(key)
@@ -135,6 +164,8 @@ export default function App() {
     if (loaded) fetchRate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded])
+
+  if (!signedIn) return <SignIn onSignedIn={() => setSignedIn(true)} />
 
   if (!s) {
     return (
@@ -210,7 +241,10 @@ export default function App() {
           ? "Couldn't save the last change."
           : saveStatus === 'saving'
             ? 'Saving…'
-            : 'Saved in this browser only. Nothing leaves your device.'}
+            : 'Synced to your Paysheet server.'}{' '}
+        <button className="link small" onClick={logOut}>
+          Sign out
+        </button>
       </footer>
 
       {ask && (

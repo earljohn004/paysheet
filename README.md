@@ -6,8 +6,7 @@ A monthly bills tracker in PHP and SGD. Live at https://earljohn004.github.io/pa
   your bills, "Same every month" amounts, income and rate from Settings and keeps them, so changes
   later don't rewrite history.
 - Tap a bill to mark it paid. Card bills add up the installments linked to them.
-- Data is saved in this browser only (SQLite in IndexedDB). No amounts live in this repo.
-- The database schema is ready for TrailBase: see [docs/schema.md](docs/schema.md).
+- Data is stored on a self-hosted PocketBase server; sign in to use the app. No amounts live in this repo. See [docs/schema.md](docs/schema.md).
 
 ## Develop
 

@@ -1,15 +1,20 @@
 # Paysheet data schema
 
-The tables are created by one SQL file, `traildepot/migrations/main/U1797062400__paysheet_schema.sql`.
-TrailBase runs it from its `traildepot/migrations/main/` folder; the web app runs the same file in the
-browser (SQLite via sql.js). `src/db/schema.ts` is the Drizzle ORM copy used for typed queries,
-and `npm test` checks the two still match.
+The collections are created by one PocketBase JS migration, `pb_migrations/1797062400_paysheet_schema.js`.
+PocketBase applies new files from `pb_migrations/` at boot, in file name order. `src/db/schema.ts` is
+the app's copy (row types, `COLLECTIONS`, `FIELDS`), and `pnpm test` checks the two still match.
 
-Every table is `STRICT` and has an `INTEGER PRIMARY KEY`, which is what TrailBase needs to expose
-a table as a record API. Ids are made by the app (time-based whole numbers), so a record can be
-created in the browser and sent to TrailBase without being renumbered.
+Ids are made by the app (time-based whole numbers, 16 digits), so a record can be created in the
+browser without being renumbered. Every collection's `id` field is overridden to the pattern
+`^[0-9]+$` (length 1-20), so the server accepts them. The app and `Snapshot` use numbers; PocketBase
+stores them as strings.
+
+Field types: money is integer cents (`number`, whole numbers only), rates are `number`, flags are
+`bool`, currency and mode are `select`, and foreign keys are single `relation` fields.
 
 ## Tables
+
+Each table below is a base collection.
 
 | Table | One row is | Main columns |
 | --- | --- | --- |
@@ -22,8 +27,8 @@ created in the browser and sent to TrailBase without being renumbered.
 | `month_bills` | One bill inside one month | `month_id`, `bill_id` (unique together), `amount`, `currency`, `paid` |
 
 Money columns (`default_income`, `default_amount`, `monthly_amount`, `income`, `adjustment`, `amount`)
-are INTEGER cents in the bill's currency: 10.24 SGD is stored as `1024`. The app works in major units
-and `src/db/mapper.ts` converts. Exchange rates (`rate`) are REAL.
+are whole-number cents in the bill's currency: 10.24 SGD is stored as `1024`. The app works in major units
+and `src/db/mapper.ts` converts. Exchange rates (`rate`) are plain numbers.
 
 ```
 sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
@@ -45,36 +50,47 @@ sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
   is added to them, a new default amount, income or rate replaces the old one if the month still
   had the old value, and a removed bill leaves them unless it's already marked paid. Months that
   are over never change.
-- Removing a bill, group or section that past months use sets `archived = 1` instead of deleting
+- Removing a bill, group or section that past months use sets `archived` to true instead of deleting
   it, so history still shows it.
 - `month_bills.currency` records the currency an amount was typed in, so moving a bill to a group
   in another currency doesn't change what past months mean.
 
-## Setting it up on TrailBase
+## Setting it up on PocketBase
 
-The server is built from this repo's `Dockerfile` (TrailBase v0.37.5). On every start it copies
-`traildepot/migrations/main/` and `traildepot/config.textproto` into the depot, and TrailBase applies
-any new migrations. Schema and record APIs are changed here and deployed by a push, not in the
-admin UI (UI config changes are overwritten on the next deploy).
+The server is PocketBase v0.42.2 at https://pocketbase.sargsrank.com, on Coolify. It is built from
+this repo's root `Dockerfile`: `FROM ghcr.io/coollabsio/pocketbase:0.42.2`, then
+`COPY pb_migrations /app/pb_migrations`.
+
+The migration creates the 7 collections, sets every API rule to `@request.auth.id != ""` (signed-in
+users only), sets `users.createRule = null` (no public sign-ups) and turns on the batch API
+(max 1000 requests).
 
 In Coolify:
 
-1. Build pack: Dockerfile, from this repo's `main` branch. Port 4000.
-2. Persistent storage: a volume mounted at `/app/traildepot` (data, users, secrets live there).
-3. On first boot the log prints the admin login (`admin@localhost`). Sign in at `/_/admin`, change it,
-   and create the one Paysheet user. `config.textproto` turns off public sign-ups and gives signed-in
-   users full access to the 7 tables; anonymous requests get 403.
-4. CORS allows `https://earljohn004.github.io` and `http://localhost:5173` (flags in the `Dockerfile`).
+1. Change the existing PocketBase resource from the compose image to a Dockerfile build of this
+   repo's `main` branch.
+2. Reattach the same `pocketbase-data` volume at `/app/pb_data` (data, users, settings) and
+   `pocketbase-hooks` at `/app/pb_hooks`. Port 8080 (the coollabs image's port); keep
+   `SERVICE_URL_POCKETBASE_8080`.
+3. Deploy. Check that the dashboard lists the 7 Paysheet collections.
+4. In the dashboard (`/_/`), open the `users` collection and create the one user (New record).
+5. CORS: PocketBase allows any origin by default. Access is controlled by sign-in.
 
-In the app, `src/db/trailbase.ts` has `TrailBaseRepository` and `connectTrailBase(url, email, password)`.
-Return it from `openRepository()` in `src/db/index.ts` once there is a sign-in screen.
+Schema changes ship by pushing a new `pb_migrations/<unix ts>_*.js` file with the matching
+`schema.ts` edit. Don't edit collections in the dashboard: they would drift from the repo.
+
+In the app, `VITE_POCKETBASE_URL` sets the server (default https://pocketbase.sargsrank.com). The
+session is kept in localStorage; `openRepository()` refreshes it first, and an expired session goes
+back to the sign-in screen.
 
 ## Code map
 
-- `src/db/schema.ts`: Drizzle tables and row types.
-- `src/db/mapper.ts`: app state to rows and back.
+- `pb_migrations/1797062400_paysheet_schema.js`: the collections and API rules.
+- `src/db/schema.ts`: row types, `COLLECTIONS` (parent to child, the write order), `FIELDS` (row key to PocketBase field name).
+- `src/db/migration.test.ts`: fails if the migration's fields drift from `FIELDS`.
+- `src/db/mapper.ts`: app state to rows and back (money to cents).
 - `src/db/diff.ts`: which rows changed since the last save.
 - `src/db/repository.ts`: the storage interface the app talks to.
-- `src/db/browser.ts`: storage in this browser (sql.js + Drizzle, saved in IndexedDB).
-- `src/db/trailbase.ts`: storage on TrailBase (record APIs), not switched on in the app yet.
-- `src/db/db.test.ts`: schema check, month history, save and load.
+- `src/db/pocketbase.ts`: `PocketBaseRepository`. `load()` reads every collection; `apply()` sends one batch request (one server transaction): removes children first, then creates and updates parents first.
+- `src/db/index.ts`: `isSignedIn`, `signIn`, `signOut`, `openRepository`.
+- `src/SignIn.tsx`: the sign-in screen.
