@@ -39,6 +39,8 @@ if [ "$MODE" = dry-run ]; then
   done
   [ "$found" = 1 ] || echo "  none"
 else
+  # /app/pb_migrations is not on a volume, so a recreated container lacks it and `docker cp` needs it to exist.
+  docker exec -u root "$names" mkdir -p /app/pb_migrations
   docker cp - "$names:/app/pb_migrations"
   out=$(docker exec "$names" /app/pocketbase migrate up)
   echo "$out"
