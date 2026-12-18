@@ -276,6 +276,31 @@ function unlinkedTotal(s: TrackerState, key: MonthKey, cur: Currency) {
     .reduce((sum, i) => sum + (i.monthly || 0), 0)
 }
 
+/** Closed or paid months whose bill an installment is charged into; removing or editing it changes them. */
+export function installmentPaidMonths(s: TrackerState, inst: Installment): MonthKey[] {
+  if (!inst.monthly) return []
+  return Object.keys(s.months)
+    .sort()
+    .filter((key) => {
+      if (installmentPayment(inst, key) === null) return false
+      const rowId = isLinked(s, inst, key) ? inst.cardRowId : INSTALLMENT_ROW[inst.currency]
+      return !isOpenMonth(key) || isPaid(s, key, rowId)
+    })
+}
+
+/** What is left to pay after `key` across all installments, in SGD at that month's rate. */
+export function installmentsOwed(s: TrackerState, key: MonthKey): number {
+  const rate = monthRate(s, key)
+  return s.installments.reduce((sum, i) => {
+    const n = installmentPayment(i, key)
+    const remaining = i.start > key ? i.months : n === null ? 0 : i.months - n
+    return sum + toSgd(remaining * (i.monthly || 0), i.currency, rate)
+  }, 0)
+}
+
+/** An installment nobody filled in: no name and no amount. */
+export const isBlankInstallment = (i: Installment) => !i.item.trim() && !i.monthly
+
 /** A bill's amount in a month, in its group's currency */
 export function rowAmount(s: TrackerState, key: MonthKey, rowId: string): number {
   if (rowId === INSTALLMENT_ROW.SGD) return unlinkedTotal(s, key, 'SGD')

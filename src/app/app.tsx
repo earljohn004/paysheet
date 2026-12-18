@@ -18,6 +18,7 @@ export default function App() {
   const navigate = useNavigate()
   const onSettings = useMatch('/settings') !== null
   const [month, setMonth] = useState<MonthKey>(currentKey)
+  const [cardFilter, setCardFilter] = useState('all')
   const [ask, setAsk] = useState<MonthKey | null>(null)
 
   const { signedIn, onSignedIn, s, loadError, saveStatus, update, logOut } = useTracker({
@@ -81,7 +82,10 @@ export default function App() {
                 s={s}
                 month={month}
                 update={update}
-                openInstallments={() => navigate('/installments')}
+                openInstallments={(card) => {
+                  setCardFilter(card)
+                  navigate('/installments')
+                }}
                 openSettings={() => navigate('/settings')}
               />
             ) : (
@@ -100,7 +104,10 @@ export default function App() {
             )
           }
         />
-        <Route path="/installments" element={<InstallmentsView s={s} month={month} update={update} />} />
+        <Route
+          path="/installments"
+          element={<InstallmentsView s={s} month={month} update={update} cardFilter={cardFilter} onCardFilter={setCardFilter} />}
+        />
         <Route path="/settings" element={<SettingsView s={s} update={update} />} />
         <Route path="*" element={<Navigate to="/bills" replace />} />
       </Routes>
