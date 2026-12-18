@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addBill, addGroup, addMonths, addSection, createMonth, currentKey, groupRowIds, initialState, monthSummary,
-  moveBill, orderedGroups, removeBill, removeGroup, removeSection, reorderBills, reorderGroups, reorderSections,
+  moveBill, moveGroup, orderedGroups, removeBill, removeGroup, removeSection, reorderBills, reorderGroups, reorderSections,
   rowAmount, setAmount, setPaid, setRate, syncOpenMonths,
 } from '@/lib/state'
 import { INSTALLMENT_ROW, type TrackerState } from '@/types/tracker'
@@ -377,5 +377,45 @@ describe('money', () => {
     setAmount(d, '2026-12', row(d, 'Singapore Rental').id, 100)
     setAmount(d, '2026-12', row(d, 'Bills: Helper').id, 800)
     expect(monthSummary(d, '2026-12').net).toBe(1000 - (100 + 20 + 5))
+  })
+})
+
+describe('moveGroup', () => {
+  it('moves the group to the end of the other section', () => {
+    const d = initialState()
+    const [s1, s2] = d.sections.map((s) => s.id)
+    const g = d.groups.find((x) => x.sectionId === s1)!
+    moveGroup(d, g.id, s2)
+    expect(g.sectionId).toBe(s2)
+    expect(orderedGroups(d).filter((x) => x.sectionId === s2).at(-1)!.id).toBe(g.id)
+  })
+
+  it('ignores an unknown group', () => {
+    const d = initialState()
+    const before = structuredClone(d.groups)
+    moveGroup(d, 'nope', d.sections[1].id)
+    expect(d.groups).toEqual(before)
+  })
+})
+
+describe('single-parent reorders', () => {
+  it('reorderGroups with one section leaves the other sections alone', () => {
+    const d = initialState()
+    const [s1, s2] = d.sections.map((s) => s.id)
+    const inS1 = d.groups.filter((g) => g.sectionId === s1).map((g) => g.id)
+    const inS2 = d.groups.filter((g) => g.sectionId === s2).map((g) => g.id)
+    reorderGroups(d, [`sec:${s1}`, ...[...inS1].reverse()])
+    expect(orderedGroups(d).map((g) => g.id)).toEqual([...inS1].reverse().concat(inS2))
+    expect(d.groups.filter((g) => g.sectionId === s2).map((g) => g.id)).toEqual(inS2)
+  })
+
+  it('reorderBills with one group leaves the other groups alone', () => {
+    const d = initialState()
+    const g = d.groups.find((x) => d.rows.filter((r) => r.groupId === x.id).length > 1)!
+    const mine = d.rows.filter((r) => r.groupId === g.id).map((r) => r.id)
+    const others = d.rows.filter((r) => r.groupId !== g.id).map((r) => [r.id, r.groupId])
+    reorderBills(d, [`grp:${g.id}`, ...[...mine].reverse()])
+    expect(d.rows.filter((r) => r.groupId === g.id).map((r) => r.id)).toEqual([...mine].reverse())
+    expect(d.rows.filter((r) => r.groupId !== g.id).map((r) => [r.id, r.groupId])).toEqual(others)
   })
 })
