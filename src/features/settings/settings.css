@@ -1,102 +1,182 @@
 .settings .set-card {
-  padding: 14px 14px 10px;
+  padding: 18px 18px 14px;
   margin-bottom: 14px;
 }
-.set-card h2 {
+.settings h2 {
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 600;
   margin: 0 0 2px;
 }
-.set-card > p {
-  margin: 0 0 10px;
+.settings .hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--muted);
 }
-.amount.wide {
-  width: 180px;
-  justify-content: flex-start;
+.settings .foot {
+  margin: 10px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
 }
-.sort-list {
+
+/* income: big tabular figure with a dashed underline, like .stat-input */
+.settings .income {
+  font-size: 32px;
+  font-weight: 600;
+  max-width: 280px;
+}
+.settings .income .cur {
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 500;
+}
+.settings .income .num {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.settings .sort-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.sort-item {
+.settings .sort-item {
   background: var(--card);
   border-top: 1px solid var(--line);
   position: relative;
 }
-.sort-item:first-child {
+.settings .sort-item:first-child {
   border-top: none;
 }
-.sort-item.dragging {
+.settings .sort-item.dragging {
   z-index: 5;
   box-shadow: 0 6px 20px rgb(28 36 48 / 18%), 0 0 0 1px var(--line-strong);
   border-radius: 10px;
   opacity: 0.95;
 }
-.sort-header {
+.settings .sort-header {
   background: transparent;
   border-top: none;
 }
-.set-head {
+
+.settings .set-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 14px 2px 6px;
+  padding: 16px 2px 6px;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
 }
-.set-head .link {
+.settings .pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
 }
-.set-row {
+.settings .pill:hover {
+  background: var(--tint);
+}
+
+.settings .set-row {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 0;
 }
-.set-row .name-input {
+.settings .name-input {
   flex: 1;
   min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  outline: 2px solid transparent;
 }
-.set-bill {
-  padding-bottom: 6px;
+.settings .name-input:hover {
+  border-color: var(--line-strong);
 }
-.set-opts {
+.settings .name-input:focus {
+  border-color: var(--accent);
+  outline-color: var(--accent-soft);
+}
+.settings .icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.settings .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.settings .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.settings .icon-btn:disabled:hover {
+  background: none;
+  color: var(--muted);
+}
+
+.settings .set-bill {
+  padding-bottom: 8px;
+}
+.settings .set-opts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   padding-left: 38px;
 }
-.set-opts select,
-.small-select {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 6px 8px;
-  border: 1px solid var(--line-strong);
+.settings .set-opts select,
+.settings .small-select {
+  font-size: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--card);
-  color: inherit;
+  background: var(--well);
+  color: var(--ink-soft);
   max-width: 100%;
 }
-.set-opts .amount {
-  width: 130px;
+.settings .set-opts select:hover,
+.settings .small-select:hover {
+  border-color: var(--line-strong);
 }
-.set-note {
+.settings .set-opts select:focus,
+.settings .small-select:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+}
+.settings .set-opts .amount {
+  width: 110px;
+  align-items: center;
+}
+.settings .set-opts .amount .num {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.settings .set-note {
   margin: 4px 0 0 38px;
+  font-size: 12px;
+  color: var(--muted);
 }
-.drag-handle {
+
+.settings .drag-handle {
   flex: none;
   width: 32px;
   height: 36px;
   display: grid;
   place-items: center;
-  font-size: 1.2rem;
   color: var(--muted);
   cursor: grab;
   touch-action: none;
@@ -105,7 +185,47 @@
   -webkit-touch-callout: none;
   border-radius: 8px;
 }
-.drag-handle:active {
+.settings .drag-handle svg {
+  width: 16px;
+  height: 16px;
+}
+.settings .drag-handle:hover {
+  color: var(--ink);
+}
+.settings .drag-handle:active {
   cursor: grabbing;
   background: var(--tint);
+}
+
+.settings .add-btn {
+  width: auto;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.settings .add-btn:hover {
+  background: var(--tint);
+}
+
+@media (max-width: 560px) {
+  .settings .set-card {
+    padding: 14px 12px 10px;
+  }
+  .settings .income,
+  .settings .income .num {
+    font-size: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings .name-input,
+  .settings .pill,
+  .settings .add-btn,
+  .settings .drag-handle,
+  .settings .icon-btn {
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s, outline-color 0.12s;
+  }
 }
