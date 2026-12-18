@@ -11,7 +11,7 @@ export function MonthView(props: {
   s: TrackerState
   month: MonthKey
   update: Update
-  openInstallments: () => void
+  openInstallments: (cardFilter: string) => void
   openSettings: () => void
 }) {
   const { s, month, update } = props
@@ -28,7 +28,7 @@ export function MonthView(props: {
         <div className={cx(styles.heroNet, sum.net < 0 && styles.neg)}>
           <span className="stat-label">Net</span>
           <span className={styles.heroValue}>{fmtSgd(sum.net)}</span>
-          <span className={styles.statSub}>{(sum.pct * 100).toFixed(2)}% of income</span>
+          <span className={styles.statSub}>{Math.round(sum.pct * 100)}% of income</span>
         </div>
         <div className={styles.heroSide}>
           <div className={styles.heroFig}>
@@ -49,7 +49,22 @@ export function MonthView(props: {
           <div className={styles.heroFig}>
             <span className="stat-label">Expenses</span>
             <span className="stat-value">{fmtSgd(sum.expenses)}</span>
-            {m.adjustment !== 0 && <span className={styles.statSub}>incl. adjustment {fmtSgd(m.adjustment)}</span>}
+            <label className={styles.adjustLine} title="A minus takes away from expenses">
+              <span>Adjustment</span>
+              <span className="stat-input">
+                <span>S$</span>
+                <NumInput
+                  value={m.adjustment}
+                  ariaLabel="Adjustment in SGD"
+                  onChange={(v) =>
+                    update((d) => {
+                      d.months[month].adjustment = v
+                    })
+                  }
+                />
+              </span>
+              <small>minus takes away</small>
+            </label>
           </div>
         </div>
         <div className={styles.heroProgress}>
@@ -109,25 +124,6 @@ export function MonthView(props: {
           </section>
         )
       })}
-
-      <section className={cx('card', styles.adjust)}>
-        <div>
-          <strong>Adjustments</strong>
-          <p className="muted small">Added to this month's expenses. Use a minus to take away.</p>
-        </div>
-        <div className="stat-input">
-          <span>S$</span>
-          <NumInput
-            value={m.adjustment}
-            ariaLabel="Adjustment in SGD"
-            onChange={(v) =>
-              update((d) => {
-                d.months[month].adjustment = v
-              })
-            }
-          />
-        </div>
-      </section>
     </main>
   )
 }

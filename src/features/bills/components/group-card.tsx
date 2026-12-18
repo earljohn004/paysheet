@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import styles from '../bills.module.css'
 import { cx } from '@/utils/cx'
 import { ChevronIcon } from '@/components/icons'
@@ -15,7 +16,7 @@ export function GroupCard(props: {
   group: Group
   filter: Filter
   update: Update
-  openInstallments: () => void
+  openInstallments: (cardFilter: string) => void
 }) {
   const { s, month, group, update, filter } = props
   const cur = group.currency
@@ -31,27 +32,63 @@ export function GroupCard(props: {
   const togglePaid = (id: string) => update((d) => setPaid(d, month, id, !isPaid(s, month, id)))
 
   const allPaid = ids.length > 0 && ids.every((id) => isPaid(s, month, id) || rowAmount(s, month, id) === 0)
+  const [open, setOpen] = useState(false)
+  const [marked, setMarked] = useState<string[]>([])
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const collapsible = filter === 'all' && allPaid
+  const collapsed = collapsible && !open
+
+  const markAll = () => {
+    const changed = ids.filter((id) => rowAmount(s, month, id) !== 0 && !isPaid(s, month, id))
+    if (!changed.length) return
+    update((d) => {
+      for (const id of changed) setPaid(d, month, id, true)
+    })
+    setMarked(changed)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setMarked([]), 5000)
+  }
+  const undo = () => {
+    update((d) => {
+      for (const id of marked) setPaid(d, month, id, false)
+    })
+    clearTimeout(timer.current)
+    setMarked([])
+  }
+
+  const headContent = (
+    <>
+      <div>
+        <span className={styles.sectionName}>{group.name}</span>
+        <span className="cur-tag">{cur}</span>
+        {collapsible && <span className={styles.allPaid}>All {ids.length} paid</span>}
+      </div>
+      <span className={styles.sectionTotal}>
+        {fmt(total, cur)}
+        {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', monthRate(s, month)))}</small>}
+        {collapsible && <ChevronIcon className={cx(styles.chev, open && styles.open)} />}
+      </span>
+    </>
+  )
 
   return (
     <div className={cx('card', styles.section)}>
-      <div className={styles.sectionHead}>
-        <div>
-          <span className={styles.sectionName}>{group.name}</span>
-          <span className="cur-tag">{cur}</span>
-        </div>
-        <span className={styles.sectionTotal}>
-          {fmt(total, cur)}
-          {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', monthRate(s, month)))}</small>}
-        </span>
-      </div>
+      {collapsible ? (
+        <button className={cx(styles.sectionHead, styles.collapseHead)} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {headContent}
+        </button>
+      ) : (
+        <div className={styles.sectionHead}>{headContent}</div>
+      )}
 
-      {ids.length === 0 && <p className={styles.empty}>No bills in this group yet.</p>}
-      {ids.length > 0 && visible.length === 0 && (
+      {!collapsed && ids.length === 0 && <p className={styles.empty}>No bills in this group yet.</p>}
+      {!collapsed && ids.length > 0 && visible.length === 0 && (
         <p className={styles.empty}>{filter === 'paid' ? 'Nothing paid here yet.' : 'All paid here.'}</p>
       )}
 
       <ul className={styles.bills}>
-        {visible.map((id) => {
+        {(collapsed ? [] : visible).map((id) => {
           const virtual = isVirtual(id)
           const row = s.rows.find((r) => r.id === id)
           const isCard = virtual || row?.mode === 'card'
@@ -59,15 +96,12 @@ export function GroupCard(props: {
           const paid = isPaid(s, month, id)
           let note = ''
           if (virtual) note = 'Installments with no card'
-          else if (row?.mode === 'card') {
-            const n = cardInstallments(s, month, id).length
-            note = n ? `${n} installment${n > 1 ? 's' : ''}` : 'No installments'
-          } else if (row?.mode === 'fixed') {
+          else if (row?.mode === 'fixed') {
             note = amt !== row.defaultAmount ? 'Changed this month' : 'Every month'
           }
           if (row?.archived) note = [note, 'removed from Settings'].filter(Boolean).join(', ')
-          const status = paid ? 'Paid' : amt ? 'To pay' : 'No amount yet'
-          const sub = [status, note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', monthRate(s, month))) : '']
+          const instCount = row?.mode === 'card' ? cardInstallments(s, month, id).length : 0
+          const sub = [!paid && !amt ? 'No amount yet' : '', note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', monthRate(s, month))) : '']
             .filter(Boolean)
             .join(' · ')
           return (
@@ -84,9 +118,11 @@ export function GroupCard(props: {
                 </span>
               </button>
               {isCard ? (
-                <button className={cx('amount', styles.ro, styles.linkAmt)} onClick={props.openInstallments} title="Open Installments">
-                  {fmt(amt, cur)}
-                  <ChevronIcon className={styles.go} />
+                <button className={cx('amount', styles.ro, styles.linkAmt)} onClick={() => props.openInstallments(virtual ? '' : id)} title="Open Installments">
+                  <span>{fmt(amt, cur)}</span>
+                  <small className={styles.linkSub}>
+                    {virtual ? 'Installments' : `${instCount} installment${instCount === 1 ? '' : 's'}`} ›
+                  </small>
                 </button>
               ) : (
                 <label className="amount">
@@ -103,17 +139,19 @@ export function GroupCard(props: {
         })}
       </ul>
 
-      {ids.length > 0 && !allPaid && (
+      {!collapsed && filter !== 'paid' && ids.length > 0 && !allPaid && (
         <div className={styles.markAll}>
-          <button
-            className="pill"
-            onClick={() =>
-              update((d) => {
-                for (const id of ids) if (rowAmount(s, month, id) !== 0) setPaid(d, month, id, true)
-              })
-            }
-          >
+          <button className="pill" onClick={markAll}>
             Mark all paid
+          </button>
+        </div>
+      )}
+
+      {marked.length > 0 && (
+        <div className={styles.undoBar} role="status">
+          <span>Marked {marked.length} paid</span>
+          <button className="pill" onClick={undo}>
+            Undo
           </button>
         </div>
       )}
