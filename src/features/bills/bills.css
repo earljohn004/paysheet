@@ -250,6 +250,21 @@
 
 .link-amt {
   color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* chevron points right: "go to Installments" */
+.link-amt .go {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.bill.idle .bill-name {
+  color: var(--muted);
 }
 
 /* the paid marker: dark "sheet" row */
@@ -279,18 +294,9 @@
 }
 
 .mark-all {
-  display: block;
-  padding: 10px 14px;
+  display: flex;
+  padding: 8px 14px;
   border-top: 1px solid var(--line);
-  width: 100%;
-  text-align: left;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.mark-all:hover {
-  text-decoration: underline;
 }
 
 .empty {
@@ -351,6 +357,7 @@
 
   .hero-fig + .hero-fig {
     border-top: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -72,7 +72,7 @@ export function MonthView(props: {
             </button>
           ))}
         </div>
-        <button className="link small" onClick={props.openSettings}>
+        <button className="pill" onClick={props.openSettings}>
           Edit groups
         </button>
       </div>
@@ -86,7 +86,14 @@ export function MonthView(props: {
               <h2>{sec.name}</h2>
               <span className="group-total">{fmtSgd(total)}</span>
             </div>
-            {groups.length === 0 && <p className="muted small">No groups yet. Add one in Settings.</p>}
+            {groups.length === 0 && (
+              <div className="row-between">
+                <p className="muted small">No groups yet. Add one in Settings.</p>
+                <button className="pill" onClick={props.openSettings}>
+                  Open Settings
+                </button>
+              </div>
+            )}
             {groups.map((g) => (
               <GroupCard
                 key={g.id}
@@ -105,7 +112,7 @@ export function MonthView(props: {
       <section className="card adjust">
         <div>
           <strong>Adjustments</strong>
-          <p className="muted small">Added to this month's expenses. Use a minus sign to take away.</p>
+          <p className="muted small">Added to this month's expenses. Use a minus to take away.</p>
         </div>
         <div className="stat-input">
           <span>S$</span>

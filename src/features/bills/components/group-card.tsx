@@ -1,3 +1,4 @@
+import { ChevronIcon } from '@/components/icons'
 import { NumInput } from '@/components/num-input'
 import { cardInstallments, groupRowIds, isPaid, monthRate, rowAmount, setAmount, setPaid, toSgd } from '@/lib/state'
 import { curSymbol, fmt, fmtSgd } from '@/utils/format'
@@ -68,7 +69,7 @@ export function GroupCard(props: {
             .filter(Boolean)
             .join(' · ')
           return (
-            <li key={id} className={`bill ${paid ? 'paid' : ''}`}>
+            <li key={id} className={`bill ${paid ? 'paid' : ''} ${!paid && !amt ? 'idle' : ''}`}>
               <button className="bill-toggle" role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
                 <span className="check" aria-hidden>
                   <svg viewBox="0 0 24 24">
@@ -83,6 +84,7 @@ export function GroupCard(props: {
               {isCard ? (
                 <button className="amount ro link-amt" onClick={props.openInstallments} title="Open Installments">
                   {fmt(amt, cur)}
+                  <ChevronIcon className="go" />
                 </button>
               ) : (
                 <label className="amount">
@@ -100,16 +102,18 @@ export function GroupCard(props: {
       </ul>
 
       {ids.length > 0 && !allPaid && (
-        <button
-          className="link small mark-all"
-          onClick={() =>
-            update((d) => {
-              for (const id of ids) if (rowAmount(s, month, id) !== 0) setPaid(d, month, id, true)
-            })
-          }
-        >
-          Mark all paid
-        </button>
+        <div className="mark-all">
+          <button
+            className="pill"
+            onClick={() =>
+              update((d) => {
+                for (const id of ids) if (rowAmount(s, month, id) !== 0) setPaid(d, month, id, true)
+              })
+            }
+          >
+            Mark all paid
+          </button>
+        </div>
       )}
     </div>
   )
