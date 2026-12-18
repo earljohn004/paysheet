@@ -237,6 +237,13 @@ export const convert = (amount: number, from: Currency, to: Currency, rate: numb
 /** The rate for a month: its own once created, otherwise the Settings rate */
 export const monthRate = (s: TrackerState, key: MonthKey) => s.months[key]?.rate ?? s.rate
 
+/** Manual rate edit. With a month: sets that month's rate, and the Settings rate too while the month is open (or has no entry). Without: sets the Settings rate. */
+export function setRate(d: TrackerState, key: MonthKey | undefined, rate: number) {
+  const m = key ? d.months[key] : undefined
+  if (m) m.rate = rate
+  if (!m || (key && isOpenMonth(key))) d.rate = rate
+}
+
 export function installmentPayment(inst: Installment, key: MonthKey): number | null {
   const n = monthDiff(inst.start, key)
   return n >= 0 && n < inst.months ? n + 1 : null

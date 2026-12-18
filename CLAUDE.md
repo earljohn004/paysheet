@@ -24,9 +24,10 @@ checks as CI. `pnpm install` sets it up through the `prepare` script.
 
 ## Architecture
 
-**State is one in-memory object, persisted by diffing.** `src/app/app.tsx` holds a single `TrackerState`
-(`src/types/tracker.ts`). Every mutation goes through `update(fn)`: structuredClone → mutate draft →
-`syncOpenMonths(prev, draft)` → setState. A save effect converts state to a row `Snapshot`
+**State is one in-memory object, persisted by diffing.** `useTracker` (`src/hooks/use-tracker.ts`), used by
+`src/app/app.tsx`, holds a single `TrackerState` (`src/types/tracker.ts`). Every mutation goes through
+`update(fn)`: structuredClone → mutate draft → `syncOpenMonths(prev, draft)` → setState. Its save
+effect converts state to a row `Snapshot`
 (`src/lib/db/mapper.ts`), diffs it against the last saved snapshot (`src/lib/db/diff.ts`), and queues
 `repo.apply(changes)`. Domain rules (creating a month, archiving instead of deleting, open months
 following Settings while past months stay frozen) live in `src/lib/state.ts`; `docs/schema.md`
@@ -50,7 +51,8 @@ if the migration's fields drift from `FIELDS`. A schema change = new migration f
 in `Snapshot`, strings in app state and on the server). Every collection's `id` field is overridden
 to pattern `^[0-9]+$`, length 1-20, so PocketBase accepts them.
 
-**Live FX rate** is fetched from `open.er-api.com` on load (`fetchRate` in `src/app/app.tsx`).
+**Live FX rate** is fetched from `open.er-api.com` on load (`fetchLive` in `src/features/rates/hooks/use-live-rate.ts`);
+a manual rate follows `setRate` in `src/lib/state.ts`.
 
 ### Project structure
 
@@ -58,15 +60,17 @@ Bulletproof React layout:
 
 ```
 src/
-  app/app.tsx             shell: auth gate, load/save, header, view switch, fetchRate
+  app/app.tsx             shell: auth gate, header, view switch (wires the hooks)
   components/             shared UI (confirm-dialog, month-nav, num-input)
-  hooks/                  shared hooks
+  hooks/                  shared hooks (use-tracker: load/save/update)
   features/<name>/components/   auth, bills, installments, rates, settings
+  features/<name>/hooks/        feature logic (rates/use-live-rate)
   lib/state.ts, lib/db/   domain rules, PocketBase repository (+ tests)
   types/tracker.ts        domain types and `Update`
   utils/format.ts         money formatting
 ```
 
+Components render; logic lives in hooks (`src/hooks`, `features/*/hooks`) and pure functions in `lib/`.
 Files and folders are kebab-case. Import across folders with `@/` (= `src/`), relative only within
 a folder. Imports flow one way: shared layers (`components`, `hooks`, `lib`, `types`, `utils`) never
 import from `features` or `app`; a feature never imports from `app` or another feature. `pnpm lint`
