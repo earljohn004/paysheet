@@ -277,18 +277,22 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       <section className={cx('card', styles.setCard)}>
         <h2>Monthly income</h2>
         <p className={styles.hint}>Copied into each new month unless you change it on the Bills page.</p>
-        <label className={cx('stat-input', styles.income)}>
-          <span className="cur">S$</span>
-          <NumInput
-            value={s.defaultIncome}
-            ariaLabel="Monthly income in SGD"
-            onChange={(v) =>
-              update((d) => {
-                d.defaultIncome = v
-              })
-            }
-          />
-        </label>
+        {s.hideTotals ? (
+          <span className="stat-value">S$ ••••</span>
+        ) : (
+          <label className={cx('stat-input', styles.income)}>
+            <span className="cur">S$</span>
+            <NumInput
+              value={s.defaultIncome}
+              ariaLabel="Monthly income in SGD"
+              onChange={(v) =>
+                update((d) => {
+                  d.defaultIncome = v
+                })
+              }
+            />
+          </label>
+        )}
       </section>
 
       <section className={cx('card', styles.setCard)}>
