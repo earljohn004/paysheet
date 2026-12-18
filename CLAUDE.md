@@ -89,7 +89,7 @@ changes ship by pushing to `main`, not through the dashboard. Every collection's
 
 ## Design
 
-"Ledger" look: Fraunces for headings and big numbers, Instrument Sans for body (Google Fonts link in
+"Ledger" look: Inter for headings, big numbers and body (Google Fonts link in
 `index.html`), tabular figures for all money. Colours are tokens in `:root` of `src/index.css`; use
 them, not hard-coded hex. The palette is cool slate, chosen to be easy on the eyes (no warm/yellow
 paper):
