@@ -32,6 +32,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
+    # Holds the PB_SSH_* secrets; its deployment branch rules must allow pull request refs.
+    environment: production
     steps:
       - uses: actions/checkout@v7
       - name: Dry-run PocketBase migrations

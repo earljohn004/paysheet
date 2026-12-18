@@ -86,7 +86,7 @@ edit. Don't edit collections in the dashboard: they would drift from the repo.
 
 Both fail if the container filter doesn't match exactly one container.
 
-Repository secrets it needs:
+Secrets it needs, stored in the GitHub environment `production` (both jobs declare `environment: production`; its deployment branch rules must not block pull request refs, or the dry run can't read them):
 
 | Secret | Value |
 | --- | --- |

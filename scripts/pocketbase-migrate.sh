@@ -8,6 +8,10 @@ set -euo pipefail
 mode=${1:?usage: pocketbase-migrate.sh dry-run|apply}
 case "$mode" in dry-run | apply) ;; *) echo "unknown mode: $mode" >&2; exit 2 ;; esac
 
+for v in SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS; do
+  [ -n "${!v:-}" ] || { echo "::error::$v is empty: the PB_SSH_* secrets aren't visible to this job (environment secrets need 'environment:' on the job)"; exit 1; }
+done
+
 install -m 700 -d ~/.ssh
 (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/pb_key)
 printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
