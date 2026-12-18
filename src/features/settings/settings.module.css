@@ -43,11 +43,10 @@
 }
 .settings .sort-item {
   background: var(--card);
-  border-top: 1px solid var(--line);
   position: relative;
 }
-.settings .sort-item:first-child {
-  border-top: none;
+.settings .sort-item + .sort-item {
+  border-top: 1px solid var(--line);
 }
 .settings .sort-item.dragging {
   z-index: 5;
@@ -55,28 +54,12 @@
   border-radius: 10px;
   opacity: 0.95;
 }
-.settings .sort-header {
-  background: transparent;
-  border-top: none;
-}
-
-.settings .set-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 2px 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
 .settings .set-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 0;
+  padding: 4px 0;
+  min-height: 44px;
 }
 .settings :global(.name-input) {
   flex: 1;
@@ -113,15 +96,12 @@
   color: var(--muted);
 }
 
-.settings .set-bill {
-  padding-bottom: 8px;
-}
 .settings .set-opts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding-left: 38px;
+  padding: 4px 0 8px;
 }
 .settings .set-opts select,
 .settings .small-select {
@@ -151,15 +131,117 @@
   font-size: 12px;
 }
 .settings .set-note {
-  margin: 4px 0 0 38px;
+  margin: 4px 0 8px;
   font-size: 12px;
   color: var(--muted);
 }
 
+/* tree: section blocks > group rows > bill rows */
+.settings .section {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.settings .sort-list > .sort-item + .sort-item:has(> .section) {
+  border-top: none;
+  margin-top: 10px;
+}
+.settings .section-head {
+  background: var(--tint);
+  padding: 4px 8px;
+  flex-wrap: wrap;
+}
+.settings .groups {
+  padding: 0 8px 8px 16px;
+}
+.settings .bills {
+  padding-left: 16px;
+}
+.settings .group .set-row {
+  flex-wrap: wrap;
+}
+.settings .count {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 6px;
+}
+.settings .add-inline {
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.settings .add-inline:hover {
+  text-decoration: underline;
+}
+
+.settings .bill {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0 6px;
+}
+.settings .bill-open {
+  border-color: var(--accent);
+  padding-bottom: 4px;
+}
+.settings .bill-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.settings .badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.settings .chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.settings .chevron-open {
+  transform: rotate(180deg);
+}
+.settings .bill-body {
+  padding: 0 0 4px 36px;
+}
+.settings .delete-bill {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  background: none;
+  color: var(--bad);
+  font-size: 12px;
+  cursor: pointer;
+}
+.settings .delete-bill:hover {
+  background: var(--bad);
+  color: var(--card);
+}
+
 .settings .drag-handle {
   flex: none;
-  width: 32px;
-  height: 36px;
+  width: 36px;
+  height: 44px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -199,6 +281,19 @@
   .settings .set-card {
     padding: 14px 12px 10px;
   }
+  .settings .groups {
+    padding: 0 4px 6px 8px;
+  }
+  .settings .bills {
+    padding-left: 8px;
+  }
+  .settings .bill-body {
+    padding-left: 0;
+  }
+  .settings .set-opts select,
+  .settings .small-select {
+    min-height: 36px;
+  }
   .settings .income,
   .settings .income :global(.num) {
     font-size: 28px;
@@ -209,7 +304,12 @@
   .settings :global(.name-input),
   .settings :global(.add-btn),
   .settings .drag-handle,
+  .settings .chevron,
+  .settings .delete-bill,
   .settings :global(.icon-btn) {
     transition: background-color 0.12s, border-color 0.12s, color 0.12s, outline-color 0.12s;
+  }
+  .settings .chevron {
+    transition: transform 0.15s;
   }
 }

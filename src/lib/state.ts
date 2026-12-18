@@ -404,6 +404,15 @@ export function moveBill(d: TrackerState, rowId: string, groupId: string) {
   d.rows.push(x)
 }
 
+/** Move a group to another section; it goes to the end of that section. */
+export function moveGroup(d: TrackerState, groupId: string, sectionId: string) {
+  const i = d.groups.findIndex((g) => g.id === groupId)
+  if (i < 0) return
+  const [x] = d.groups.splice(i, 1)
+  x.sectionId = sectionId
+  d.groups.push(x)
+}
+
 /** Puts each item under the nearest heading above it, in the new order. */
 function regroup(ids: string[], prefix: string): { id: string; parent: string }[] {
   const firstHeader = ids.find((x) => x.startsWith(prefix))
