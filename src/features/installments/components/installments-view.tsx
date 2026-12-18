@@ -1,3 +1,4 @@
+import '../installments.css'
 import { useState } from 'react'
 import { NumInput } from '@/components/num-input'
 import { addMonths, cardRows, groupOf, installmentPayment, installmentTotal, shortLabel, uid } from '@/lib/state'

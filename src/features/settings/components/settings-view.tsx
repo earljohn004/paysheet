@@ -1,3 +1,4 @@
+import '../settings.css'
 import { NumInput } from '@/components/num-input'
 import { FlatSortable, type FlatItem } from './sortable-list'
 import type { BillMode, Currency, TrackerState, Update } from '@/types/tracker'
