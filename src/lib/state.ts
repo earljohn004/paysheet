@@ -374,3 +374,70 @@ export function monthSummary(s: TrackerState, key: MonthKey) {
 }
 
 export { isVirtual }
+
+/* ---------------- Settings: add, move, reorder ---------------- */
+
+export function addSection(d: TrackerState): string {
+  const id = uid('s')
+  d.sections.push({ id, name: 'New section' })
+  return id
+}
+
+export function addGroup(d: TrackerState, sectionId: string): string {
+  const id = uid('g')
+  d.groups.push({ id, name: 'New group', currency: 'PHP', sectionId })
+  return id
+}
+
+export function addBill(d: TrackerState, groupId: string): string {
+  const id = uid('r')
+  d.rows.push({ id, label: 'New bill', groupId, mode: 'monthly', defaultAmount: 0 })
+  return id
+}
+
+/** Move a bill to another group; it goes to the end of the list. */
+export function moveBill(d: TrackerState, rowId: string, groupId: string) {
+  const i = d.rows.findIndex((y) => y.id === rowId)
+  if (i < 0) return
+  const [x] = d.rows.splice(i, 1)
+  x.groupId = groupId
+  d.rows.push(x)
+}
+
+/** Puts each item under the nearest heading above it, in the new order. */
+function regroup(ids: string[], prefix: string): { id: string; parent: string }[] {
+  const firstHeader = ids.find((x) => x.startsWith(prefix))
+  let parent = firstHeader ? firstHeader.slice(prefix.length) : ''
+  const out: { id: string; parent: string }[] = []
+  for (const id of ids) {
+    if (id.startsWith(prefix)) parent = id.slice(prefix.length)
+    else out.push({ id, parent })
+  }
+  return out
+}
+
+/** Listed items first in the given order; items not listed (archived) keep their place after them. */
+function reorder<T extends { id: string }>(items: T[], placed: { id: string; parent?: string }[], setParent?: (x: T, parent: string) => void) {
+  const byId = new Map(items.map((x) => [x.id, x]))
+  const moved = placed.flatMap(({ id, parent }) => {
+    const x = byId.get(id)
+    if (!x) return []
+    if (setParent && parent !== undefined) setParent(x, parent)
+    return [x]
+  })
+  return [...moved, ...items.filter((x) => !moved.includes(x))]
+}
+
+export function reorderSections(d: TrackerState, ids: string[]) {
+  d.sections = reorder(d.sections, ids.map((id) => ({ id })))
+}
+
+/** `flatIds` is the drag list: group ids under `sec:<sectionId>` headings. */
+export function reorderGroups(d: TrackerState, flatIds: string[]) {
+  d.groups = reorder(d.groups, regroup(flatIds, 'sec:'), (g, p) => (g.sectionId = p))
+}
+
+/** `flatIds` is the drag list: bill ids under `grp:<groupId>` headings. */
+export function reorderBills(d: TrackerState, flatIds: string[]) {
+  d.rows = reorder(d.rows, regroup(flatIds, 'grp:'), (r, p) => (r.groupId = p))
+}

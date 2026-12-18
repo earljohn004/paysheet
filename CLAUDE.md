@@ -22,8 +22,9 @@ pnpm test                            # vitest run
 pnpm vitest run -t "<test name>"     # single test
 ```
 
-A Husky `pre-push` hook (`.husky/pre-push`) runs `pnpm lint`, `pnpm test` and `pnpm build`, the same
-checks as CI. `pnpm install` sets it up through the `prepare` script.
+A Husky `pre-commit` hook runs the tests related to staged `src/` files; `pre-push` runs `pnpm lint`,
+`pnpm test` and `pnpm build`, the same checks as CI. `pages.yml` also runs `pnpm test`, so a red `main` doesn't deploy.
+DOM tests (hooks, routes) opt in with `// @vitest-environment jsdom` on line 1; the rest run on node. `pnpm install` sets it up through the `prepare` script.
 
 ## Architecture
 

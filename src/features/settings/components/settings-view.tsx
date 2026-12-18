@@ -5,19 +5,20 @@ import { TrashIcon } from '@/components/icons'
 import { FlatSortable, type FlatItem } from './sortable-list'
 import type { BillMode, Currency, TrackerState, Update } from '@/types/tracker'
 import { curSymbol } from '@/utils/format'
-import { activeGroups, activeSections, removeBill, removeGroup, removeSection, uid } from '@/lib/state'
-
-/** Puts each item under the nearest heading above it, in the new order. */
-function regroup(ids: string[], prefix: string): { id: string; parent: string }[] {
-  const firstHeader = ids.find((x) => x.startsWith(prefix))
-  let parent = firstHeader ? firstHeader.slice(prefix.length) : ''
-  const out: { id: string; parent: string }[] = []
-  for (const id of ids) {
-    if (id.startsWith(prefix)) parent = id.slice(prefix.length)
-    else out.push({ id, parent })
-  }
-  return out
-}
+import {
+  activeGroups,
+  activeSections,
+  addBill,
+  addGroup,
+  addSection,
+  moveBill,
+  removeBill,
+  removeGroup,
+  removeSection,
+  reorderBills,
+  reorderGroups,
+  reorderSections,
+} from '@/lib/state'
 
 /* ---------------- Settings page ---------------- */
 
@@ -77,11 +78,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
           <span>{sec.name || 'Untitled section'}</span>
           <button
             className="pill"
-            onClick={() =>
-              update((d) => {
-                d.groups.push({ id: uid('g'), name: 'New group', currency: 'PHP', sectionId: sec.id })
-              })
-            }
+            onClick={() => update((d) => void addGroup(d, sec.id))}
           >
             + Group
           </button>
@@ -151,11 +148,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
           </span>
           <button
             className="pill"
-            onClick={() =>
-              update((d) => {
-                d.rows.push({ id: uid('r'), label: 'New bill', groupId: g.id, mode: 'monthly', defaultAmount: 0 })
-              })
-            }
+            onClick={() => update((d) => void addBill(d, g.id))}
           >
             + Bill
           </button>
@@ -225,15 +218,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
               <select
                 aria-label={`Move ${r.label} to`}
                 value={g.id}
-                onChange={(e) =>
-                  update((d) => {
-                    const i = d.rows.findIndex((y) => y.id === r.id)
-                    if (i < 0) return
-                    const [x] = d.rows.splice(i, 1)
-                    x.groupId = e.target.value
-                    d.rows.push(x)
-                  })
-                }
+                onChange={(e) => update((d) => moveBill(d, r.id, e.target.value))}
               >
                 {groups.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -274,19 +259,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         <p className={styles.hint}>Drag to reorder, or drop a bill under another group to move it.</p>
         <FlatSortable
           items={billItems}
-          onMove={(ids) =>
-            update((d) => {
-              const placed = regroup(ids, 'grp:')
-              const byId = new Map(d.rows.map((r) => [r.id, r]))
-              const moved = placed.flatMap(({ id, parent }) => {
-                const r = byId.get(id)
-                if (!r) return []
-                r.groupId = parent
-                return [r]
-              })
-              d.rows = [...moved, ...d.rows.filter((r) => !moved.includes(r))]
-            })
-          }
+          onMove={(ids) => update((d) => reorderBills(d, ids))}
         />
         <p className={styles.foot}>Changes reach this month and later ones; past months keep what they had.</p>
       </section>
@@ -296,19 +269,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         <p className={styles.hint}>Like Singapore or Philippines. Drag to reorder or move under another section.</p>
         <FlatSortable
           items={groupItems}
-          onMove={(ids) =>
-            update((d) => {
-              const placed = regroup(ids, 'sec:')
-              const byId = new Map(d.groups.map((g) => [g.id, g]))
-              const moved = placed.flatMap(({ id, parent }) => {
-                const g = byId.get(id)
-                if (!g) return []
-                g.sectionId = parent
-                return [g]
-              })
-              d.groups = [...moved, ...d.groups.filter((g) => !moved.includes(g))]
-            })
-          }
+          onMove={(ids) => update((d) => reorderGroups(d, ids))}
         />
       </section>
 
@@ -317,21 +278,11 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         <p className={styles.hint}>The headings on the Bills page, like Fixed.</p>
         <FlatSortable
           items={sectionItems}
-          onMove={(ids) =>
-            update((d) => {
-              const byId = new Map(d.sections.map((x) => [x.id, x]))
-              const moved = ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))
-              d.sections = [...moved, ...d.sections.filter((x) => !moved.includes(x))]
-            })
-          }
+          onMove={(ids) => update((d) => reorderSections(d, ids))}
         />
         <button
           className="add-btn"
-          onClick={() =>
-            update((d) => {
-              d.sections.push({ id: uid('s'), name: 'New section' })
-            })
-          }
+          onClick={() => update((d) => void addSection(d))}
         >
           + Add section
         </button>
