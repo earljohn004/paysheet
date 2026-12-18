@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMonth, initialState, removeBill, rowAmount, syncOpenMonths } from '../state'
-import type { TrackerState } from '../types'
+import { createMonth, initialState, removeBill, rowAmount, syncOpenMonths } from '@/lib/state'
+import type { TrackerState } from '@/types/tracker'
 import { diff, isEmpty, TABLE_ORDER, type ChangeSet } from './diff'
 import { emptySnapshot, fromSnapshot, toSnapshot } from './mapper'
 import { fromRecord, PocketBaseRepository, toRecord } from './pocketbase'

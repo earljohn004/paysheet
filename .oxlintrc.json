@@ -3,6 +3,19 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": [
+        "warn",
+        {
+            "allowConstantExport": true
+        }
+    ]
+  },
+  "overrides": [
+    {"files": ["src/components/**", "src/hooks/**", "src/lib/**", "src/types/**", "src/utils/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/**", "@/app/**"], "message": "Shared layers must not import from features or app."}]}]}},
+    {"files": ["src/features/auth/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/bills/**", "@/features/installments/**", "@/features/rates/**", "@/features/settings/**", "@/app/**"], "message": "Features must not import from app or from another feature."}]}]}},
+    {"files": ["src/features/bills/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/auth/**", "@/features/installments/**", "@/features/rates/**", "@/features/settings/**", "@/app/**"], "message": "Features must not import from app or from another feature."}]}]}},
+    {"files": ["src/features/installments/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/auth/**", "@/features/bills/**", "@/features/rates/**", "@/features/settings/**", "@/app/**"], "message": "Features must not import from app or from another feature."}]}]}},
+    {"files": ["src/features/rates/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/auth/**", "@/features/bills/**", "@/features/installments/**", "@/features/settings/**", "@/app/**"], "message": "Features must not import from app or from another feature."}]}]}},
+    {"files": ["src/features/settings/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["@/features/auth/**", "@/features/bills/**", "@/features/installments/**", "@/features/rates/**", "@/app/**"], "message": "Features must not import from app or from another feature."}]}]}}
+  ]
 }

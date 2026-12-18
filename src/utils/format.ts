@@ -1,4 +1,4 @@
-import type { Currency } from './types'
+import type { Currency } from '@/types/tracker'
 
 const sign = (n: number) => (n < 0 ? '-' : '')
 export const fmtSgd = (n: number) =>

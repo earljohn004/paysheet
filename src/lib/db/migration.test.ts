@@ -11,7 +11,7 @@ interface Config {
 
 function runMigration() {
   const source = readFileSync(
-    new URL('../../pb_migrations/1797062400_paysheet_schema.js', import.meta.url),
+    new URL('../../../pb_migrations/1797062400_paysheet_schema.js', import.meta.url),
     'utf8',
   )
   const saved: Config[] = []

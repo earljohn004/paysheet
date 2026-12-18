@@ -1,5 +1,5 @@
 /** Turns the app's state into database rows and back. */
-import type { Currency, Installment, MonthData, Row, TrackerState } from '../types'
+import type { Currency, Installment, MonthData, Row, TrackerState } from '@/types/tracker'
 import type { Snapshot } from './schema'
 
 const SETTINGS_ID = 1

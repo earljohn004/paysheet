@@ -6,7 +6,7 @@ Paysheet is a React 19 + Vite SPA port of a Google Sheets monthly bills tracker 
 Published to GitHub Pages at https://earljohn004.github.io/paysheet/ (Vite `base: '/paysheet/'`) by
 `.github/workflows/pages.yml` on every push to `main`; `ci.yml` runs lint, test and build on PRs.
 The page is public: no real amounts or personal data belong in the repo (seed data in
-`src/state.ts` is labels only).
+`src/lib/state.ts` is labels only).
 
 ## Commands
 
@@ -24,33 +24,57 @@ checks as CI. `pnpm install` sets it up through the `prepare` script.
 
 ## Architecture
 
-**State is one in-memory object, persisted by diffing.** `App.tsx` holds a single `TrackerState`
-(`src/types.ts`). Every mutation goes through `update(fn)`: structuredClone → mutate draft →
-`syncOpenMonths(prev, draft)` → setState. A save effect converts state to a row `Snapshot`
-(`db/mapper.ts`), diffs it against the last saved snapshot (`db/diff.ts`), and queues
+**State is one in-memory object, persisted by diffing.** `useTracker` (`src/hooks/use-tracker.ts`), used by
+`src/app/app.tsx`, holds a single `TrackerState` (`src/types/tracker.ts`). Every mutation goes through
+`update(fn)`: structuredClone → mutate draft → `syncOpenMonths(prev, draft)` → setState. Its save
+effect converts state to a row `Snapshot`
+(`src/lib/db/mapper.ts`), diffs it against the last saved snapshot (`src/lib/db/diff.ts`), and queues
 `repo.apply(changes)`. Domain rules (creating a month, archiving instead of deleting, open months
-following Settings while past months stay frozen) live in `src/state.ts`; `docs/schema.md`
+following Settings while past months stay frozen) live in `src/lib/state.ts`; `docs/schema.md`
 explains them in prose.
 
-**Storage is behind `PaysheetRepository`** (`db/repository.ts`: `load()` + `apply(changeSet)`),
-opened by `openRepository()` (`db/index.ts`). The only implementation is `PocketBaseRepository`
-(`db/pocketbase.ts`): `load()` reads each collection with `getFullList`; `apply()` sends one batch
+**Storage is behind `PaysheetRepository`** (`src/lib/db/repository.ts`: `load()` + `apply(changeSet)`),
+opened by `openRepository()` (`src/lib/db/index.ts`). The only implementation is `PocketBaseRepository`
+(`src/lib/db/pocketbase.ts`): `load()` reads each collection with `getFullList`; `apply()` sends one batch
 request (one server transaction), removes children-first, then creates/updates parents-first in
-`COLLECTIONS` order. Sign-in is required: `SignIn.tsx` + `isSignedIn`/`signIn`/`signOut` in
-`db/index.ts`; the session persists in localStorage and `openRepository()` refreshes it first
+`COLLECTIONS` order. Sign-in is required: `src/features/auth/components/sign-in.tsx` + `isSignedIn`/`signIn`/`signOut` in
+`src/lib/db/index.ts`; the session persists in localStorage and `openRepository()` refreshes it first
 (expired → back to sign-in). Server URL from `VITE_POCKETBASE_URL`. No local copy of the data is
 kept in the browser.
 
 **Schema source of truth.** `pb_migrations/<unix ts>_*.js` is what PocketBase runs at boot.
-`db/schema.ts` is the app's copy (row types, `COLLECTIONS`, `FIELDS`); `db/migration.test.ts` fails
+`src/lib/db/schema.ts` is the app's copy (row types, `COLLECTIONS`, `FIELDS`); `src/lib/db/migration.test.ts` fails
 if the migration's fields drift from `FIELDS`. A schema change = new migration file + matching
 `schema.ts` edit. Keep new collections in parent→child order in `COLLECTIONS`.
 
-**ID rule:** IDs are generated client-side by `uid()` in `state.ts` (time-based, 16 digits; numbers
+**ID rule:** IDs are generated client-side by `uid()` in `src/lib/state.ts` (time-based, 16 digits; numbers
 in `Snapshot`, strings in app state and on the server). Every collection's `id` field is overridden
 to pattern `^[0-9]+$`, length 1-20, so PocketBase accepts them.
 
-**Live FX rate** is fetched from `open.er-api.com` on load (`fetchRate` in `App.tsx`).
+**Live FX rate** is fetched from `open.er-api.com` on load (`fetchLive` in `src/features/rates/hooks/use-live-rate.ts`);
+a manual rate follows `setRate` in `src/lib/state.ts`.
+
+### Project structure
+
+Bulletproof React layout:
+
+```
+src/
+  app/app.tsx             shell: auth gate, header, view switch (wires the hooks)
+  components/             shared UI (confirm-dialog, month-nav, num-input)
+  hooks/                  shared hooks (use-tracker: load/save/update)
+  features/<name>/components/   auth, bills, installments, rates, settings
+  features/<name>/hooks/        feature logic (rates/use-live-rate)
+  lib/state.ts, lib/db/   domain rules, PocketBase repository (+ tests)
+  types/tracker.ts        domain types and `Update`
+  utils/format.ts         money formatting
+```
+
+Components render; logic lives in hooks (`src/hooks`, `features/*/hooks`) and pure functions in `lib/`.
+Files and folders are kebab-case. Import across folders with `@/` (= `src/`), relative only within
+a folder. Imports flow one way: shared layers (`components`, `hooks`, `lib`, `types`, `utils`) never
+import from `features` or `app`; a feature never imports from `app` or another feature. `pnpm lint`
+enforces this (`no-restricted-imports` overrides in `.oxlintrc.json`).
 
 ## Backend: PocketBase
 
