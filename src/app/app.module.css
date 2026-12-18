@@ -92,6 +92,27 @@ footer {
   padding: 48px 16px;
 }
 
+.load-logo {
+  padding-top: 64px;
+  animation: load-pulse 1.6s ease-in-out infinite;
+}
+
+.load-logo + .load-msg {
+  padding-top: 16px;
+}
+
+@keyframes load-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-logo {
+    animation: none;
+  }
+}
+
 .no-entry {
   padding: 20px;
   display: grid;

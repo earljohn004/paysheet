@@ -67,6 +67,8 @@ describe('auth and loading gates', () => {
   it('shows no tabs while state is loading', () => {
     setup('/bills', { loaded: false })
     expect(screen.queryByRole('link', { name: /Bills/ })).toBeNull()
+    expect(screen.getByText(/Opening Paysheet/)).toBeTruthy()
+    expect(document.querySelector('img[src$="symbol.svg"]')).toBeTruthy()
   })
 })
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useMatch, useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Logo } from '@/components/logo'
 import { MonthNav } from '@/components/month-nav'
 import { SignIn } from '@/features/auth/components/sign-in'
 import { InstallmentsView } from '@/features/installments/components/installments-view'
@@ -44,6 +45,11 @@ export default function App() {
   if (!s) {
     return (
       <div className="app">
+        {!loadError && (
+          <div className={styles.loadLogo}>
+            <Logo size={72} />
+          </div>
+        )}
         <p className={styles.loadMsg}>{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
       </div>
     )
