@@ -1,4 +1,6 @@
+import '../settings.css'
 import { NumInput } from '@/components/num-input'
+import { TrashIcon } from '@/components/icons'
 import { FlatSortable, type FlatItem } from './sortable-list'
 import type { BillMode, Currency, TrackerState, Update } from '@/types/tracker'
 import { curSymbol } from '@/utils/format'
@@ -56,7 +58,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             aria-label={`Remove ${sec.name}`}
             onClick={() => update((d) => removeSection(d, sec.id))}
           >
-            🗑
+            <TrashIcon />
           </button>
         </div>
       ),
@@ -73,7 +75,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         <div className="set-head">
           <span>{sec.name || 'Untitled section'}</span>
           <button
-            className="link small"
+            className="pill"
             onClick={() =>
               update((d) => {
                 d.groups.push({ id: uid('g'), name: 'New group', currency: 'PHP', sectionId: sec.id })
@@ -127,7 +129,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                 aria-label={`Remove ${g.name}`}
                 onClick={() => update((d) => removeGroup(d, g.id))}
               >
-                🗑
+                <TrashIcon />
               </button>
             </div>
           ),
@@ -147,7 +149,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             {sectionName(g.sectionId)} › {g.name || 'Untitled group'} <span className="cur-tag">{g.currency}</span>
           </span>
           <button
-            className="link small"
+            className="pill"
             onClick={() =>
               update((d) => {
                 d.rows.push({ id: uid('r'), label: 'New bill', groupId: g.id, mode: 'monthly', defaultAmount: 0 })
@@ -184,7 +186,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                 aria-label={`Remove ${r.label}`}
                 onClick={() => update((d) => removeBill(d, r.id))}
               >
-                🗑
+                <TrashIcon />
               </button>
             </div>
             <div className="set-opts">
@@ -240,7 +242,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
               </select>
             </div>
             {r.mode === 'card' && (
-              <p className="muted small set-note">Adds up the installments you link to this card each month.</p>
+              <p className="set-note">Adds up the installments you link to this card each month.</p>
             )}
           </div>
         ),
@@ -251,10 +253,8 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
     <main className="settings">
       <section className="card set-card">
         <h2>Monthly income</h2>
-        <p className="muted small">
-          Copied into each new month. This month and later ones follow it unless you changed them on the Bills page.
-        </p>
-        <label className="amount wide">
+        <p className="hint">Copied into each new month unless you change it on the Bills page.</p>
+        <label className="stat-input income">
           <span className="cur">S$</span>
           <NumInput
             value={s.defaultIncome}
@@ -270,11 +270,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
 
       <section className="card set-card">
         <h2>Bills</h2>
-        <p className="muted small">
-          Hold ⠿ and drag to reorder. Drop a bill under another group to move it there. "Same every month" amounts
-          are copied into each new month. Changes here reach this month and later ones; months that are over keep
-          what they had.
-        </p>
+        <p className="hint">Drag to reorder, or drop a bill under another group to move it.</p>
         <FlatSortable
           items={billItems}
           onMove={(ids) =>
@@ -291,11 +287,12 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             })
           }
         />
+        <p className="foot">Changes reach this month and later ones; past months keep what they had.</p>
       </section>
 
       <section className="card set-card">
         <h2>Groups</h2>
-        <p className="muted small">Like Singapore or Philippines. Drag to reorder or to move under another section.</p>
+        <p className="hint">Like Singapore or Philippines. Drag to reorder or move under another section.</p>
         <FlatSortable
           items={groupItems}
           onMove={(ids) =>
@@ -316,7 +313,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
 
       <section className="card set-card">
         <h2>Sections</h2>
-        <p className="muted small">The headings on the Bills page, like Fixed.</p>
+        <p className="hint">The headings on the Bills page, like Fixed.</p>
         <FlatSortable
           items={sectionItems}
           onMove={(ids) =>

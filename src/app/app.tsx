@@ -41,7 +41,7 @@ export default function App() {
   if (!s) {
     return (
       <div className="app">
-        <p className="loading">{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
+        <p className="load-msg">{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
       </div>
     )
   }

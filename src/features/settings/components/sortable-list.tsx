@@ -16,6 +16,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { GripIcon } from '@/components/icons'
 
 /* ---------------- A drag-and-drop list with fixed headings ---------------- */
 
@@ -67,7 +68,7 @@ export function SortItem({ item }: { item: FlatItem }) {
       {...attributes}
       {...listeners}
     >
-      ⠿
+      <GripIcon />
     </button>
   )
   return (
