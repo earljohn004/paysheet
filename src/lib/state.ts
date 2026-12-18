@@ -1,5 +1,5 @@
-import type { BillMode, Currency, Group, Installment, MonthData, MonthKey, Row, Section, TrackerState } from './types'
-import { INSTALLMENT_ROW, isVirtual } from './types'
+import type { BillMode, Currency, Group, Installment, MonthData, MonthKey, Row, Section, TrackerState } from '@/types/tracker'
+import { INSTALLMENT_ROW, isVirtual } from '@/types/tracker'
 
 /**
  * New record id: a whole number that grows with time (ms x 1024 + a little randomness).

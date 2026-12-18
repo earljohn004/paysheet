@@ -86,3 +86,6 @@ export const INSTALLMENT_ROW: Record<Currency, string> = {
   PHP: '__inst_php',
 }
 export const isVirtual = (id: string) => id === INSTALLMENT_ROW.SGD || id === INSTALLMENT_ROW.PHP
+
+/** Every state change goes through this: the draft is a clone, mutate it freely. */
+export type Update = (fn: (d: TrackerState) => void) => void

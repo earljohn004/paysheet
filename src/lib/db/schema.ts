@@ -3,7 +3,7 @@
  * Money is integer cents; ids are the app's numeric uid()s (strings on the server).
  * `migration.test.ts` checks that the migration's fields match FIELDS.
  */
-import type { Currency } from '../types'
+import type { Currency } from '@/types/tracker'
 
 export interface SettingsRow {
   id: number

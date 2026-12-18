@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { signIn } from './db'
+import { signIn } from '@/lib/db'
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('')

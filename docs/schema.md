@@ -1,7 +1,7 @@
 # Paysheet data schema
 
 The collections are created by one PocketBase JS migration, `pb_migrations/1797062400_paysheet_schema.js`.
-PocketBase applies new files from `pb_migrations/` at boot, in file name order. `src/db/schema.ts` is
+PocketBase applies new files from `pb_migrations/` at boot, in file name order. `src/lib/db/schema.ts` is
 the app's copy (row types, `COLLECTIONS`, `FIELDS`), and `pnpm test` checks the two still match.
 
 Ids are made by the app (time-based whole numbers, 16 digits), so a record can be created in the
@@ -28,7 +28,7 @@ Each table below is a base collection.
 
 Money columns (`default_income`, `default_amount`, `monthly_amount`, `income`, `adjustment`, `amount`)
 are whole-number cents in the bill's currency: 10.24 SGD is stored as `1024`. The app works in major units
-and `src/db/mapper.ts` converts. Exchange rates (`rate`) are plain numbers.
+and `src/lib/db/mapper.ts` converts. Exchange rates (`rate`) are plain numbers.
 
 ```
 sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
@@ -86,11 +86,11 @@ back to the sign-in screen.
 ## Code map
 
 - `pb_migrations/1797062400_paysheet_schema.js`: the collections and API rules.
-- `src/db/schema.ts`: row types, `COLLECTIONS` (parent to child, the write order), `FIELDS` (row key to PocketBase field name).
-- `src/db/migration.test.ts`: fails if the migration's fields drift from `FIELDS`.
-- `src/db/mapper.ts`: app state to rows and back (money to cents).
-- `src/db/diff.ts`: which rows changed since the last save.
-- `src/db/repository.ts`: the storage interface the app talks to.
-- `src/db/pocketbase.ts`: `PocketBaseRepository`. `load()` reads every collection; `apply()` sends one batch request (one server transaction): removes children first, then creates and updates parents first.
-- `src/db/index.ts`: `isSignedIn`, `signIn`, `signOut`, `openRepository`.
-- `src/SignIn.tsx`: the sign-in screen.
+- `src/lib/db/schema.ts`: row types, `COLLECTIONS` (parent to child, the write order), `FIELDS` (row key to PocketBase field name).
+- `src/lib/db/migration.test.ts`: fails if the migration's fields drift from `FIELDS`.
+- `src/lib/db/mapper.ts`: app state to rows and back (money to cents).
+- `src/lib/db/diff.ts`: which rows changed since the last save.
+- `src/lib/db/repository.ts`: the storage interface the app talks to.
+- `src/lib/db/pocketbase.ts`: `PocketBaseRepository`. `load()` reads every collection; `apply()` sends one batch request (one server transaction): removes children first, then creates and updates parents first.
+- `src/lib/db/index.ts`: `isSignedIn`, `signIn`, `signOut`, `openRepository`.
+- `src/features/auth/components/sign-in.tsx`: the sign-in screen.
