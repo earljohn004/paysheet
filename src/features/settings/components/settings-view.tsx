@@ -2,6 +2,7 @@ import { useState } from 'react'
 import styles from '../settings.module.css'
 import { cx } from '@/utils/cx'
 import { NumInput } from '@/components/num-input'
+import { HideAmountsToggle } from '@/components/hide-amounts-toggle'
 import { ChevronIcon, TrashIcon } from '@/components/icons'
 import { FlatSortable, type FlatItem } from './sortable-list'
 import type { BillMode, Currency, TrackerState, Update } from '@/types/tracker'
@@ -275,7 +276,10 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
   return (
     <main className={styles.settings}>
       <section className={cx('card', styles.setCard)}>
-        <h2>Monthly income</h2>
+        <div className="row-between">
+          <h2>Monthly income</h2>
+          <HideAmountsToggle hide={s.hideTotals} update={update} />
+        </div>
         <p className={styles.hint}>Copied into each new month unless you change it on the Bills page.</p>
         {s.hideTotals ? (
           <span className="stat-value">S$ ••••</span>
