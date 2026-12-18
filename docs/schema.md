@@ -72,12 +72,19 @@ edit. Don't edit collections in the dashboard: they would drift from the repo.
 
 ### How migrations reach production
 
-The "Apply PocketBase migrations" step in `.github/workflows/pages.yml` runs on every push to `main`,
-after the tests and before the build. It SSHes to the VPS, streams `pb_migrations/` into the PocketBase
-container with `docker cp`, runs `/app/pocketbase migrate up` and restarts the container unless it
-reported nothing new (a running server caches its collections). Applied migrations are recorded in
-`pb_data`, so re-running is a no-op. It fails if `docker ps --filter name=pocketbase` doesn't match
-exactly one container.
+`scripts/pocketbase-migrate.sh` does the work over SSH, in two modes:
+
+- **`apply`**: the "Apply PocketBase migrations" step in `.github/workflows/pages.yml`, only on `main`
+  (after the tests, before the build). It streams `pb_migrations/` into the PocketBase container with
+  `docker cp`, runs `/app/pocketbase migrate up` and restarts the container unless it reported nothing new
+  (a running server caches its collections). Applied migrations are recorded in `pb_data`, so re-running is
+  a no-op.
+- **`dry-run`**: the `pocketbase-dry-run` job in `.github/workflows/ci.yml`, on pull requests from this
+  repo (forks and Dependabot get no secrets, so it is skipped). It checks the SSH login and that
+  `docker ps --filter name=pocketbase` matches exactly one container, and lists the migration files the
+  server doesn't have yet. It copies and changes nothing.
+
+Both fail if the container filter doesn't match exactly one container.
 
 Repository secrets it needs:
 

@@ -28,28 +28,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # A failing test on main stops the deploy.
       - run: pnpm test
-      # Schema first, so the server has every field the new frontend writes.
+      # Schema first, so the server has every field the new frontend writes. Only from main.
       - name: Apply PocketBase migrations
+        if: github.ref == 'refs/heads/main'
         env:
           SSH_HOST: ${{ secrets.PB_SSH_HOST }}
           SSH_USER: ${{ secrets.PB_SSH_USER }}
           SSH_KEY: ${{ secrets.PB_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.PB_SSH_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/pb_key)
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # Stdin carries the migrations as a tar stream; the quoted script runs on the VPS.
-          tar -C pb_migrations -cf - . | ssh -i ~/.ssh/pb_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" '
-            set -eu
-            names=$(docker ps --filter name=pocketbase --format "{{.Names}}")
-            [ "$(printf "%s\n" "$names" | grep -c .)" = 1 ] || { echo "expected one pocketbase container, got: $names"; exit 1; }
-            docker cp - "$names:/app/pb_migrations"
-            out=$(docker exec "$names" /app/pocketbase migrate up)
-            echo "$out"
-            # A running server caches its collections; restart unless nothing was applied.
-            case "$out" in *"No new migrations"*) ;; *) docker restart "$names" ;; esac
-          '
+        run: scripts/pocketbase-migrate.sh apply
       - run: pnpm build
       # GitHub Pages has no SPA fallback: serve the app for deep links like /paysheet/settings.
       - run: cp dist/index.html dist/404.html
