@@ -2,7 +2,7 @@
 import PocketBase from 'pocketbase'
 import { TABLE_ORDER, type ChangeSet } from './diff'
 import type { PaysheetRepository } from './repository'
-import { COLLECTIONS, FIELDS, ID_KEYS, type Snapshot, type TableName } from './schema'
+import { COLLECTIONS, FIELDS, ID_KEYS, OWNER_FIELD, type Snapshot, type TableName } from './schema'
 
 type Json = Record<string, unknown>
 
@@ -52,6 +52,8 @@ export class PocketBaseRepository implements PaysheetRepository {
   // The batch is one server transaction; order still matters because relations are checked per request.
   // ponytail: a change set over the server's batch maxRequests (1000) fails whole; chunk if that's ever hit.
   async apply(changes: ChangeSet): Promise<void> {
+    const owner = this.client.authStore.record?.id
+    if (!owner && TABLE_ORDER.some((name) => changes[name].insert.length)) throw new Error('Not signed in')
     const batch = this.client.createBatch()
     let queued = 0
     for (const name of [...TABLE_ORDER].reverse()) {
@@ -63,7 +65,7 @@ export class PocketBaseRepository implements PaysheetRepository {
     for (const name of TABLE_ORDER) {
       const sub = batch.collection(COLLECTIONS[name])
       for (const r of changes[name].insert) {
-        sub.create(toRecord(name, r))
+        sub.create({ ...toRecord(name, r), [OWNER_FIELD]: owner })
         queued++
       }
       for (const r of changes[name].update) {

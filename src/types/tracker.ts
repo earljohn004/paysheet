@@ -70,6 +70,8 @@ export interface Installment {
 }
 
 export interface TrackerState {
+  /** Id of this user's settings row */
+  settingsId: string
   /** 1 SGD in PHP, copied into new months */
   rate: number
   defaultIncome: number

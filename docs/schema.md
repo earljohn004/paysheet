@@ -1,6 +1,6 @@
 # Paysheet data schema
 
-The collections are created by the PocketBase JS migration `pb_migrations/1797062400_paysheet_schema.js`; later files add columns (`1797148800_settings_hide_totals.js`).
+The collections are created by the PocketBase JS migration `pb_migrations/1797062400_paysheet_schema.js`; later files add columns (`1797148800_settings_hide_totals.js`) and per-user ownership (`1797235200_owner.js`).
 PocketBase applies new files from `pb_migrations/` in file name order (`migrate up`; production gets this from the Pages workflow, see below). `src/lib/db/schema.ts` is
 the app's copy (row types, `COLLECTIONS`, `FIELDS`), and `pnpm test` checks the two still match.
 
@@ -18,12 +18,12 @@ Each table below is a base collection.
 
 | Table | One row is | Main columns |
 | --- | --- | --- |
-| `settings` | The values a new month starts from (always `id = 1`) | `rate` (1 SGD in PHP), `default_income` (SGD), `hide_totals` (masks Net, Income and Expenses on Bills) |
+| `settings` | The values a new month starts from (one row per user) | `rate` (1 SGD in PHP), `default_income` (SGD), `hide_totals` (masks Net, Income and Expenses on Bills) |
 | `sections` | A heading on the Bills page, like Fixed | `name`, `position`, `archived` |
 | `bill_groups` | A box of bills in one currency, like Singapore | `section_id`, `name`, `currency` (`SGD`/`PHP`), `position`, `archived` |
 | `bills` | A bill in Settings (the template for new months) | `group_id`, `label`, `mode` (`monthly`, `fixed`, `card`), `default_amount`, `position`, `archived` |
 | `installments` | A card installment plan | `card_bill_id` (nullable), `currency`, `monthly_amount`, `start_month` (`YYYY-MM`), `months`, `item` |
-| `months` | One month's entry | `month` (`YYYY-MM`, unique), `income`, `adjustment`, `rate`, `other_sgd_paid`, `other_php_paid`, `created_at` |
+| `months` | One month's entry | `month` (`YYYY-MM`, unique per user), `income`, `adjustment`, `rate`, `other_sgd_paid`, `other_php_paid`, `created_at` |
 | `month_bills` | One bill inside one month | `month_id`, `bill_id` (unique together), `amount`, `currency`, `paid` |
 
 Money columns (`default_income`, `default_amount`, `monthly_amount`, `income`, `adjustment`, `amount`)
@@ -34,6 +34,15 @@ and `src/lib/db/mapper.ts` converts. Exchange rates (`rate`) are plain numbers.
 sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
                                bills 1─* installments (card_bill_id)
 ```
+
+## Ownership
+
+`1797235200_owner.js` adds a required `owner` relation to `users` on every collection (not in `FIELDS`;
+the app sets it on create, see `OWNER_FIELD`). The API rules let a user list, view, update and delete only
+rows where `owner = @request.auth.id`; create requires `@request.body.owner = @request.auth.id`, and update
+can't change `owner`. `settings` has a unique index on `owner` (one settings row per user) and `months` is
+unique on `(owner, month)`. The migration gives every existing row to the single existing user and fails
+(so the deploy fails) if rows exist and there isn't exactly one user.
 
 ## How month entries work
 
@@ -63,7 +72,7 @@ The server is PocketBase v0.42.2 at https://pocketbase.sargsrank.com, a Coolify 
 image plus `pb_migrations/`, used for running PocketBase locally (see CONTRIBUTING.md).
 
 The first migration creates the 7 collections, sets every API rule to `@request.auth.id != ""`
-(signed-in users only), sets `users.createRule = null` (no public sign-ups) and turns on the batch API
+(signed-in users only; the owner migration narrows this to own rows), sets `users.createRule = null` (no public sign-ups) and turns on the batch API
 (max 1000 requests). The one user is created by hand in the dashboard (`/_/`, `users` > New record).
 PocketBase allows any origin (CORS) by default; access is controlled by sign-in.
 

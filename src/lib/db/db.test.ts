@@ -122,6 +122,11 @@ describe('records', () => {
     expect(fromSnapshot(roundTrip(snap))).toEqual(s)
   })
 
+  it('keeps a settings id other than 1', () => {
+    const s = { ...initialState(), settingsId: '9000000000000001' }
+    expect(fromSnapshot(roundTrip(toSnapshot(s)))!.settingsId).toBe('9000000000000001')
+  })
+
   it('maps an empty relation to null and back', () => {
     const row = { id: 5, item: 'x', cardBillId: null, currency: 'SGD', monthlyAmount: 1, startMonth: '2026-01', months: 2, position: 0 }
     const rec = toRecord('installments', row)
@@ -136,6 +141,7 @@ describe('PocketBaseRepository.apply', () => {
     const calls: string[] = []
     const send = vi.fn(async () => [])
     const client = {
+      authStore: { record: { id: 'user1' } },
       createBatch: () => ({
         collection: (name: string) => ({
           create: (body: Record<string, unknown>) => calls.push(`create ${name} ${JSON.stringify(body)}`),
@@ -168,9 +174,19 @@ describe('PocketBaseRepository.apply', () => {
       'delete bills 3',
       'delete settings 1',
       'update sections 4 {"name":"Home","position":1,"archived":false}',
-      'create installments {"id":"7","item":"Phone","card_bill_id":"","currency":"SGD","monthly_amount":1000,"start_month":"2026-11","months":6,"position":0}',
+      'create installments {"id":"7","item":"Phone","card_bill_id":"","currency":"SGD","monthly_amount":1000,"start_month":"2026-11","months":6,"position":0,"owner":"user1"}',
     ])
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts owner on creates and not on updates', async () => {
+    const { calls, repo } = stub()
+    const c = none()
+    c.sections.insert = [{ id: 4, name: 'Home', position: 1, archived: false }]
+    c.sections.update = [{ id: 5, name: 'Car', position: 2, archived: false }]
+    await repo.apply(c)
+    expect(calls[0]).toContain('"owner":"user1"')
+    expect(calls[1]).not.toContain('owner')
   })
 
   it('does not call send for an empty change set', async () => {
