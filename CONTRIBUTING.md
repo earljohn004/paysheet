@@ -88,7 +88,10 @@ pnpm build
 
 ## AI / agent-generated code
 
-Code written with AI assistants or coding agents is welcome. You are still its author:
+Code written with AI assistants or coding agents is welcome. Agents must follow both
+[`CLAUDE.md`](CLAUDE.md) and this file: Claude Code loads them automatically (`CLAUDE.md` imports
+this file); Cursor and other agents are pointed to them by [`AGENTS.md`](AGENTS.md). You are still
+the author of what they write:
 
 - Read and understand every line before you open the PR, and be ready to explain it in review.
 - Mention in the PR description that an agent helped, and which parts.
