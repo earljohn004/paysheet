@@ -1,4 +1,5 @@
-import '../settings.css'
+import styles from '../settings.module.css'
+import { cx } from '@/utils/cx'
 import { NumInput } from '@/components/num-input'
 import { TrashIcon } from '@/components/icons'
 import { FlatSortable, type FlatItem } from './sortable-list'
@@ -38,7 +39,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       id: sec.id,
       label: sec.name,
       render: (handle) => (
-        <div className="set-row">
+        <div className={styles.setRow}>
           {handle}
           <input
             className="name-input"
@@ -72,7 +73,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       header: true,
       label: sec.name,
       render: () => (
-        <div className="set-head">
+        <div className={styles.setHead}>
           <span>{sec.name || 'Untitled section'}</span>
           <button
             className="pill"
@@ -95,7 +96,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
           id: g.id,
           label: g.name,
           render: (handle) => (
-            <div className="set-row">
+            <div className={styles.setRow}>
               {handle}
               <input
                 className="name-input"
@@ -109,7 +110,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                 }
               />
               <select
-                className="small-select"
+                className={styles.smallSelect}
                 value={g.currency}
                 aria-label={`${g.name} currency`}
                 onChange={(e) =>
@@ -144,7 +145,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
       header: true,
       label: g.name,
       render: () => (
-        <div className="set-head">
+        <div className={styles.setHead}>
           <span>
             {sectionName(g.sectionId)} › {g.name || 'Untitled group'} <span className="cur-tag">{g.currency}</span>
           </span>
@@ -167,8 +168,8 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         id: r.id,
         label: r.label,
         render: (handle) => (
-          <div className="set-bill">
-            <div className="set-row">
+          <div className={styles.setBill}>
+            <div className={styles.setRow}>
               {handle}
               <input
                 className="name-input"
@@ -189,7 +190,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                 <TrashIcon />
               </button>
             </div>
-            <div className="set-opts">
+            <div className={styles.setOpts}>
               <select
                 aria-label={`${r.label} amount type`}
                 value={r.mode}
@@ -242,7 +243,7 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
               </select>
             </div>
             {r.mode === 'card' && (
-              <p className="set-note">Adds up the installments you link to this card each month.</p>
+              <p className={styles.setNote}>Adds up the installments you link to this card each month.</p>
             )}
           </div>
         ),
@@ -250,11 +251,11 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
   ])
 
   return (
-    <main className="settings">
-      <section className="card set-card">
+    <main className={styles.settings}>
+      <section className={cx('card', styles.setCard)}>
         <h2>Monthly income</h2>
-        <p className="hint">Copied into each new month unless you change it on the Bills page.</p>
-        <label className="stat-input income">
+        <p className={styles.hint}>Copied into each new month unless you change it on the Bills page.</p>
+        <label className={cx('stat-input', styles.income)}>
           <span className="cur">S$</span>
           <NumInput
             value={s.defaultIncome}
@@ -268,9 +269,9 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         </label>
       </section>
 
-      <section className="card set-card">
+      <section className={cx('card', styles.setCard)}>
         <h2>Bills</h2>
-        <p className="hint">Drag to reorder, or drop a bill under another group to move it.</p>
+        <p className={styles.hint}>Drag to reorder, or drop a bill under another group to move it.</p>
         <FlatSortable
           items={billItems}
           onMove={(ids) =>
@@ -287,12 +288,12 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
             })
           }
         />
-        <p className="foot">Changes reach this month and later ones; past months keep what they had.</p>
+        <p className={styles.foot}>Changes reach this month and later ones; past months keep what they had.</p>
       </section>
 
-      <section className="card set-card">
+      <section className={cx('card', styles.setCard)}>
         <h2>Groups</h2>
-        <p className="hint">Like Singapore or Philippines. Drag to reorder or move under another section.</p>
+        <p className={styles.hint}>Like Singapore or Philippines. Drag to reorder or move under another section.</p>
         <FlatSortable
           items={groupItems}
           onMove={(ids) =>
@@ -311,9 +312,9 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
         />
       </section>
 
-      <section className="card set-card">
+      <section className={cx('card', styles.setCard)}>
         <h2>Sections</h2>
-        <p className="hint">The headings on the Bills page, like Fixed.</p>
+        <p className={styles.hint}>The headings on the Bills page, like Fixed.</p>
         <FlatSortable
           items={sectionItems}
           onMove={(ids) =>

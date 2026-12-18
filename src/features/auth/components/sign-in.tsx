@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { cx } from '@/utils/cx'
+import styles from './sign-in.module.css'
 import { signIn } from '@/lib/db'
 
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
@@ -22,7 +24,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <div className="app">
-      <form className="card sign-in" onSubmit={submit}>
+      <form className={cx('card', styles.signIn)} onSubmit={submit}>
         <h1>Paysheet</h1>
         <label className="field">
           <span>Email</span>
@@ -46,7 +48,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           />
         </label>
         {error && (
-          <p className="sign-in-error" role="alert">
+          <p className={styles.signInError} role="alert">
             {error}
           </p>
         )}

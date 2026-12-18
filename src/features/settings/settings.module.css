@@ -25,12 +25,12 @@
   font-weight: 600;
   max-width: 280px;
 }
-.settings .income .cur {
+.settings .income :global(.cur) {
   color: var(--muted);
   font-size: 18px;
   font-weight: 500;
 }
-.settings .income .num {
+.settings .income :global(.num) {
   font-size: 32px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -78,7 +78,7 @@
   gap: 6px;
   padding: 6px 0;
 }
-.settings .name-input {
+.settings :global(.name-input) {
   flex: 1;
   min-width: 0;
   border: 1px solid transparent;
@@ -87,28 +87,28 @@
   background: transparent;
   outline: 2px solid transparent;
 }
-.settings .name-input:hover {
+.settings :global(.name-input):hover {
   border-color: var(--line-strong);
 }
-.settings .name-input:focus {
+.settings :global(.name-input):focus {
   border-color: var(--accent);
   outline-color: var(--accent-soft);
 }
-.settings .icon-btn {
+.settings :global(.icon-btn) {
   flex: none;
   display: grid;
   place-items: center;
   padding: 0;
 }
-.settings .icon-btn svg {
+.settings :global(.icon-btn) svg {
   width: 16px;
   height: 16px;
 }
-.settings .icon-btn:disabled {
+.settings :global(.icon-btn):disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
-.settings .icon-btn:disabled:hover {
+.settings :global(.icon-btn):disabled:hover {
   background: none;
   color: var(--muted);
 }
@@ -142,11 +142,11 @@
   border-color: var(--accent);
   outline: 2px solid var(--accent-soft);
 }
-.settings .set-opts .amount {
+.settings .set-opts :global(.amount) {
   width: 110px;
   align-items: center;
 }
-.settings .set-opts .amount .num {
+.settings .set-opts :global(.amount) :global(.num) {
   padding: 4px 8px;
   font-size: 12px;
 }
@@ -182,7 +182,7 @@
   background: var(--tint);
 }
 
-.settings .add-btn {
+.settings :global(.add-btn) {
   width: auto;
   margin-top: 10px;
   padding: 6px 14px;
@@ -191,7 +191,7 @@
   background: var(--accent-soft);
   font-size: 13px;
 }
-.settings .add-btn:hover {
+.settings :global(.add-btn):hover {
   background: var(--tint);
 }
 
@@ -200,16 +200,16 @@
     padding: 14px 12px 10px;
   }
   .settings .income,
-  .settings .income .num {
+  .settings .income :global(.num) {
     font-size: 28px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .settings .name-input,
-  .settings .add-btn,
+  .settings :global(.name-input),
+  .settings :global(.add-btn),
   .settings .drag-handle,
-  .settings .icon-btn {
+  .settings :global(.icon-btn) {
     transition: background-color 0.12s, border-color 0.12s, color 0.12s, outline-color 0.12s;
   }
 }

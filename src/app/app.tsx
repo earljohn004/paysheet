@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Navigate, NavLink, Route, Routes, useMatch, useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { MonthNav } from '@/components/month-nav'
 import { SignIn } from '@/features/auth/components/sign-in'
@@ -10,11 +11,12 @@ import { SettingsView } from '@/features/settings/components/settings-view'
 import { useTracker } from '@/hooks/use-tracker'
 import { createMonth, currentKey, hasMonth, keyLabel, monthRate } from '@/lib/state'
 import type { MonthKey } from '@/types/tracker'
-
-type View = 'month' | 'installments' | 'settings'
+import { cx } from '@/utils/cx'
+import styles from './app.module.css'
 
 export default function App() {
-  const [view, setView] = useState<View>('month')
+  const navigate = useNavigate()
+  const onSettings = useMatch('/settings') !== null
   const [month, setMonth] = useState<MonthKey>(currentKey)
   const [ask, setAsk] = useState<MonthKey | null>(null)
 
@@ -41,64 +43,67 @@ export default function App() {
   if (!s) {
     return (
       <div className="app">
-        <p className="load-msg">{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
+        <p className={styles.loadMsg}>{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
       </div>
     )
   }
 
   return (
     <div className="app">
-      <header className="top">
-        <div className="top-row">
+      <header className={styles.top}>
+        <div className={styles.topRow}>
           <h1>Paysheet</h1>
           <RateChip
-            rate={view === 'settings' ? s.rate : monthRate(s, month)}
+            rate={onSettings ? s.rate : monthRate(s, month)}
             status={rate.status}
-            onChange={(v) => rate.setManual(v, view === 'settings' ? undefined : month)}
-            onLive={() => rate.fetchLive(view === 'settings' ? undefined : month)}
+            onChange={(v) => rate.setManual(v, onSettings ? undefined : month)}
+            onLive={() => rate.fetchLive(onSettings ? undefined : month)}
           />
         </div>
-        <nav className="tabs" role="tablist">
-          <button role="tab" aria-selected={view === 'month'} onClick={() => setView('month')}>
-            Bills
-          </button>
-          <button role="tab" aria-selected={view === 'installments'} onClick={() => setView('installments')}>
+        <nav className={styles.tabs}>
+          <NavLink to="/bills">Bills</NavLink>
+          <NavLink to="/installments">
             Installments
-            {s.installments.length > 0 && <span className="badge">{s.installments.length}</span>}
-          </button>
-          <button role="tab" aria-selected={view === 'settings'} onClick={() => setView('settings')}>
-            Settings
-          </button>
+            {s.installments.length > 0 && <span className={styles.badge}>{s.installments.length}</span>}
+          </NavLink>
+          <NavLink to="/settings">Settings</NavLink>
         </nav>
       </header>
 
-      {view !== 'settings' && <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />}
+      {!onSettings && <MonthNav month={month} known={Object.keys(s.months)} onChange={goTo} />}
 
-      {view === 'month' &&
-        (hasMonth(s, month) ? (
-          <MonthView
-            s={s}
-            month={month}
-            update={update}
-            openInstallments={() => setView('installments')}
-            openSettings={() => setView('settings')}
-          />
-        ) : (
-          <main>
-            <section className="card no-entry">
-              <strong>No entry for {keyLabel(month)} yet</strong>
-              <p className="muted small">
-                Creating it copies your bills from Settings, with their "Same every month" amounts, your income and
-                today's rate. Changes you make later in Settings won't touch it once the month is over.
-              </p>
-              <button className="primary-btn" onClick={() => create(month)}>
-                Create {keyLabel(month)}
-              </button>
-            </section>
-          </main>
-        ))}
-      {view === 'installments' && <InstallmentsView s={s} month={month} update={update} />}
-      {view === 'settings' && <SettingsView s={s} update={update} />}
+      <Routes>
+        <Route
+          path="/bills"
+          element={
+            hasMonth(s, month) ? (
+              <MonthView
+                s={s}
+                month={month}
+                update={update}
+                openInstallments={() => navigate('/installments')}
+                openSettings={() => navigate('/settings')}
+              />
+            ) : (
+              <main>
+                <section className={cx('card', styles.noEntry)}>
+                  <strong>No entry for {keyLabel(month)} yet</strong>
+                  <p className="muted small">
+                    Creating it copies your bills from Settings, with their "Same every month" amounts, your income
+                    and today's rate. Changes you make later in Settings won't touch it once the month is over.
+                  </p>
+                  <button className="primary-btn" onClick={() => create(month)}>
+                    Create {keyLabel(month)}
+                  </button>
+                </section>
+              </main>
+            )
+          }
+        />
+        <Route path="/installments" element={<InstallmentsView s={s} month={month} update={update} />} />
+        <Route path="/settings" element={<SettingsView s={s} update={update} />} />
+        <Route path="*" element={<Navigate to="/bills" replace />} />
+      </Routes>
 
       <footer>
         {saveStatus === 'error'

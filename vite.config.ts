@@ -6,4 +6,5 @@ export default defineConfig({
   base: '/paysheet/',
   plugins: [react()],
   resolve: { tsconfigPaths: true },
+  css: { modules: { localsConvention: 'camelCaseOnly' } },
 })

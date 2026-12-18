@@ -1,3 +1,5 @@
+import styles from '../bills.module.css'
+import { cx } from '@/utils/cx'
 import { ChevronIcon } from '@/components/icons'
 import { NumInput } from '@/components/num-input'
 import { cardInstallments, groupRowIds, isPaid, monthRate, rowAmount, setAmount, setPaid, toSgd } from '@/lib/state'
@@ -31,24 +33,24 @@ export function GroupCard(props: {
   const allPaid = ids.length > 0 && ids.every((id) => isPaid(s, month, id) || rowAmount(s, month, id) === 0)
 
   return (
-    <div className="card section">
-      <div className="section-head">
+    <div className={cx('card', styles.section)}>
+      <div className={styles.sectionHead}>
         <div>
-          <span className="section-name">{group.name}</span>
+          <span className={styles.sectionName}>{group.name}</span>
           <span className="cur-tag">{cur}</span>
         </div>
-        <span className="section-total">
+        <span className={styles.sectionTotal}>
           {fmt(total, cur)}
           {cur === 'PHP' && <small> · {fmtSgd(toSgd(total, 'PHP', monthRate(s, month)))}</small>}
         </span>
       </div>
 
-      {ids.length === 0 && <p className="empty">No bills in this group yet.</p>}
+      {ids.length === 0 && <p className={styles.empty}>No bills in this group yet.</p>}
       {ids.length > 0 && visible.length === 0 && (
-        <p className="empty">{filter === 'paid' ? 'Nothing paid here yet.' : 'All paid here.'}</p>
+        <p className={styles.empty}>{filter === 'paid' ? 'Nothing paid here yet.' : 'All paid here.'}</p>
       )}
 
-      <ul className="bills">
+      <ul className={styles.bills}>
         {visible.map((id) => {
           const virtual = isVirtual(id)
           const row = s.rows.find((r) => r.id === id)
@@ -69,22 +71,22 @@ export function GroupCard(props: {
             .filter(Boolean)
             .join(' · ')
           return (
-            <li key={id} className={`bill ${paid ? 'paid' : ''} ${!paid && !amt ? 'idle' : ''}`}>
-              <button className="bill-toggle" role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
-                <span className="check" aria-hidden>
+            <li key={id} className={cx(styles.bill, paid && styles.paid, !paid && !amt && styles.idle)}>
+              <button className={styles.billToggle} role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
+                <span className={styles.check} aria-hidden>
                   <svg viewBox="0 0 24 24">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
                 </span>
-                <span className="bill-text">
-                  <span className="bill-name">{virtual ? 'Other installments' : row?.label}</span>
-                  <span className="bill-sub">{sub}</span>
+                <span className={styles.billText}>
+                  <span className={styles.billName}>{virtual ? 'Other installments' : row?.label}</span>
+                  <span className={styles.billSub}>{sub}</span>
                 </span>
               </button>
               {isCard ? (
-                <button className="amount ro link-amt" onClick={props.openInstallments} title="Open Installments">
+                <button className={cx('amount', styles.ro, styles.linkAmt)} onClick={props.openInstallments} title="Open Installments">
                   {fmt(amt, cur)}
-                  <ChevronIcon className="go" />
+                  <ChevronIcon className={styles.go} />
                 </button>
               ) : (
                 <label className="amount">
@@ -102,7 +104,7 @@ export function GroupCard(props: {
       </ul>
 
       {ids.length > 0 && !allPaid && (
-        <div className="mark-all">
+        <div className={styles.markAll}>
           <button
             className="pill"
             onClick={() =>

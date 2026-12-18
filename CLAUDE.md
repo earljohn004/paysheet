@@ -51,6 +51,11 @@ if the migration's fields drift from `FIELDS`. A schema change = new migration f
 in `Snapshot`, strings in app state and on the server). Every collection's `id` field is overridden
 to pattern `^[0-9]+$`, length 1-20, so PocketBase accepts them.
 
+**Routing.** `src/main.tsx` wraps `<App />` in react-router's `BrowserRouter` (`basename` from
+`import.meta.env.BASE_URL`). Routes `/bills`, `/installments`, `/settings` live in `src/app/app.tsx`; `/` and unknown
+paths redirect to `/bills`. The selected month stays in state, not the URL. Only `app.tsx` touches the router; features
+get callbacks. GitHub Pages has no SPA fallback, so `pages.yml` copies `index.html` to `404.html` and deep links work.
+
 **Live FX rate** is fetched from `open.er-api.com` on load (`fetchLive` in `src/features/rates/hooks/use-live-rate.ts`);
 a manual rate follows `setRate` in `src/lib/state.ts`.
 
@@ -60,7 +65,7 @@ Bulletproof React layout:
 
 ```
 src/
-  app/app.tsx             shell: auth gate, header, view switch (wires the hooks)
+  app/app.tsx             shell: auth gate, header, routes (wires the hooks)
   components/             shared UI (confirm-dialog, month-nav, num-input)
   hooks/                  shared hooks (use-tracker: load/save/update)
   features/<name>/components/   auth, bills, installments, rates, settings
@@ -91,7 +96,9 @@ changes ship by pushing to `main`, not through the dashboard. Every collection's
 
 "Ledger" look: Inter for headings, big numbers and body (Google Fonts link in
 `index.html`), tabular figures for all money. Colours are tokens in `:root` of `src/index.css`; use
-them, not hard-coded hex. The palette is cool slate, chosen to be easy on the eyes (no warm/yellow
+them, not hard-coded hex. Component styles live in a `<name>.module.css` beside the component (camelCase keys via
+`styles.topRow`, join with `cx()` from `@/utils/cx`, reference shared classes with `:global(.x)`); `index.css` only holds
+tokens, the reset and primitives used by several components (`.card`, `.pill`, `.stat`, `.icon-btn`, `.primary-btn`...). The palette is cool slate, chosen to be easy on the eyes (no warm/yellow
 paper):
 
 - Surfaces: `--paper #eef1f4` (page), `--card #f9fafb` (off-white, not pure white), `--well #eef1f4`, `--tint #e1e6ec`
