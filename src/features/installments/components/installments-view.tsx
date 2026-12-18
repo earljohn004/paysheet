@@ -1,13 +1,38 @@
 import styles from '../installments.module.css'
 import { cx } from '@/utils/cx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ChevronIcon, TrashIcon } from '@/components/icons'
 import { NumInput } from '@/components/num-input'
-import { addMonths, cardRows, groupOf, installmentPayment, installmentTotal, shortLabel, uid } from '@/lib/state'
+import {
+  addMonths,
+  cardRows,
+  groupOf,
+  installmentPaidMonths,
+  installmentPayment,
+  installmentsOwed,
+  installmentTotal,
+  isBlankInstallment,
+  keyLabel,
+  shortLabel,
+  uid,
+} from '@/lib/state'
 import { fmtPhp, fmtSgd } from '@/utils/format'
 import type { Currency, Installment, MonthKey, TrackerState, Update } from '@/types/tracker'
 
-export function InstallmentsView({ s, month, update }: { s: TrackerState; month: MonthKey; update: Update }) {
+export function InstallmentsView({
+  s,
+  month,
+  update,
+  cardFilter,
+  onCardFilter,
+}: {
+  s: TrackerState
+  month: MonthKey
+  update: Update
+  cardFilter: string
+  onCardFilter: (key: string) => void
+}) {
   const edit = (id: string, fn: (i: Installment) => void) =>
     update((d) => {
       const i = d.installments.find((x) => x.id === id)
@@ -16,7 +41,20 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
 
   const cards = cardRows(s)
   const [open, setOpen] = useState<string | null>(null)
-  const [cardFilter, setCardFilter] = useState<string>('all')
+  const [removing, setRemoving] = useState<Installment | null>(null)
+
+  // Blank rows left behind by an abandoned "Add installment" are dropped.
+  const dropBlanks = (keep: string | null) =>
+    update((d) => void (d.installments = d.installments.filter((x) => x.id === keep || !isBlankInstallment(x))))
+  const openRow = (id: string | null) => {
+    const prev = s.installments.find((x) => x.id === open)
+    if (prev && prev.id !== id && isBlankInstallment(prev)) dropBlanks(id)
+    setOpen(id)
+  }
+  useEffect(() => {
+    if (s.installments.some(isBlankInstallment)) dropBlanks(null)
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // '' means "No card", same rule as the Card select.
   const keyOf = (i: Installment) => (cards.some((c) => c.id === i.cardRowId) ? i.cardRowId : '')
   const options = [
@@ -30,7 +68,9 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
   const filterKey = options.some((o) => o.key === cardFilter) ? cardFilter : 'all'
   const shown = filterKey === 'all' ? s.installments : s.installments.filter((i) => keyOf(i) === filterKey)
   const active = shown.filter((i) => installmentPayment(i, month) !== null)
-  const later = shown.filter((i) => installmentPayment(i, month) === null)
+  const idle = shown.filter((i) => installmentPayment(i, month) === null)
+  const later = idle.filter((i) => i.start > month)
+  const finished = idle.filter((i) => i.start <= month)
 
   const row = (i: Installment) => {
     const n = installmentPayment(i, month)
@@ -40,7 +80,7 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
     const fmt = i.currency === 'PHP' ? fmtPhp : fmtSgd
     return (
       <li key={i.id} className={cx(styles.instRow, n === null && styles.idle, isOpen && styles.open)}>
-        <button className={styles.instHead} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i.id)}>
+        <button className={styles.instHead} aria-expanded={isOpen} onClick={() => openRow(isOpen ? null : i.id)}>
           <span className={styles.instMain}>
             <span className={cx(styles.instName, !i.item && styles.empty)}>{i.item || 'Untitled'}</span>
             <span className={styles.instSub}>
@@ -66,12 +106,15 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
         </button>
         {isOpen && (
           <div className={styles.instBody}>
-            <input
-              className="name-input"
-              value={i.item}
-              placeholder="What did you buy?"
-              onChange={(e) => edit(i.id, (x) => (x.item = e.target.value))}
-            />
+            <label className="field">
+              <span>Item</span>
+              <input
+                className="name-input"
+                value={i.item}
+                placeholder="What did you buy?"
+                onChange={(e) => edit(i.id, (x) => (x.item = e.target.value))}
+              />
+            </label>
             <div className={styles.instGrid}>
               <label className="field">
                 <span>Card</span>
@@ -117,11 +160,11 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
                 <NumInput value={i.months} onChange={(v) => edit(i.id, (x) => (x.months = Math.max(0, Math.round(v))))} />
               </label>
             </div>
-            <button
-              className={styles.instRemove}
-              onClick={() => update((d) => void (d.installments = d.installments.filter((x) => x.id !== i.id)))}
-            >
-              <TrashIcon /> Remove
+            <p className={styles.instTotal}>
+              Last payment {keyLabel(end)} · total {fmt(i.monthly * i.months)}
+            </p>
+            <button className={styles.instRemove} onClick={() => setRemoving(i)}>
+              <TrashIcon /> Remove…
             </button>
           </div>
         )}
@@ -131,7 +174,7 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
 
   return (
     <main>
-      <section className={cx(styles.summary, styles.two)}>
+      <section className={styles.summary}>
         <div className="card stat">
           <span className="stat-label">Due in {shortLabel(month)} (SGD)</span>
           <span className="stat-value">{fmtSgd(installmentTotal(s, month, 'SGD'))}</span>
@@ -140,12 +183,16 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
           <span className="stat-label">Due in {shortLabel(month)} (PHP)</span>
           <span className="stat-value">{fmtPhp(installmentTotal(s, month, 'PHP'))}</span>
         </div>
+        <div className="card stat">
+          <span className="stat-label">Still owed (SGD)</span>
+          <span className="stat-value">{fmtSgd(installmentsOwed(s, month))}</span>
+        </div>
       </section>
       <p className={cx('muted small', styles.instHint)}>Each one adds to its card's bill in the months it's charged.</p>
       {options.length >= 3 && (
         <div className={cx('segmented', styles.instFilter)} role="radiogroup" aria-label="Card">
           {options.map((o) => (
-            <button key={o.key} role="radio" aria-checked={filterKey === o.key} onClick={() => setCardFilter(o.key)}>
+            <button key={o.key} role="radio" aria-checked={filterKey === o.key} onClick={() => onCardFilter(o.key)}>
               {o.label} <span className="muted">{o.n}</span>
             </button>
           ))}
@@ -157,11 +204,19 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
           <ul className={styles.instList}>{active.map(row)}</ul>
         </div>
       )}
-      {later.length > 0 && <h3 className={styles.subHead}>Not charged this month</h3>}
+      {later.length > 0 && <h3 className={styles.subHead}>Starts later</h3>}
       {later.length > 0 && (
         <div className="card">
           <ul className={styles.instList}>{later.map(row)}</ul>
         </div>
+      )}
+      {finished.length > 0 && (
+        <details className={cx('card', styles.finished)}>
+          <summary>
+            Finished <span className="muted">{finished.length}</span>
+          </summary>
+          <ul className={styles.instList}>{finished.map(row)}</ul>
+        </details>
       )}
 
       <button
@@ -180,11 +235,34 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
               months: 12,
             })
           })
-          setOpen(id)
+          openRow(id)
         }}
       >
         + Add installment
       </button>
+
+      {removing && (
+        <ConfirmDialog
+          title={`Remove ${removing.item || 'this installment'}?`}
+          body={removeBody(s, removing, cards)}
+          confirm="Remove"
+          onConfirm={() => {
+            update((d) => void (d.installments = d.installments.filter((x) => x.id !== removing.id)))
+            setRemoving(null)
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
     </main>
   )
+}
+
+const joinList = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0])
+
+function removeBody(s: TrackerState, i: Installment, cards: ReturnType<typeof cardRows>) {
+  const bill = cards.find((c) => c.id === i.cardRowId)?.label ?? 'Other installments'
+  const paid = installmentPaidMonths(s, i)
+  if (paid.length === 0) return `It stops adding to ${bill}.`
+  const fmt = i.currency === 'PHP' ? fmtPhp : fmtSgd
+  return `${bill} drops by ${fmt(i.monthly)} in ${joinList(paid.map(shortLabel))}, already paid or closed.`
 }

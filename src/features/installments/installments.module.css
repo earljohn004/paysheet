@@ -128,6 +128,28 @@
   gap: 10px;
 }
 
+.inst-total {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.finished > summary {
+  padding: 12px 14px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .inst-remove {
   justify-self: start;
   display: inline-flex;
@@ -161,10 +183,6 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-}
-
-.summary.two {
-  grid-template-columns: repeat(2, 1fr);
 }
 
 .with-select {

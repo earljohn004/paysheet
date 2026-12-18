@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  addBill, addGroup, addMonths, addSection, createMonth, currentKey, groupRowIds, initialState, monthSummary,
+  addBill, addGroup, addMonths, addSection, createMonth, currentKey, groupRowIds, initialState, installmentPaidMonths, installmentsOwed, isBlankInstallment, monthSummary,
   moveBill, moveGroup, orderedGroups, removeBill, removeGroup, removeSection, reorderBills, reorderGroups, reorderSections,
   rowAmount, setAmount, setPaid, setRate, syncOpenMonths,
 } from '@/lib/state'
-import { INSTALLMENT_ROW, type TrackerState } from '@/types/tracker'
+import { INSTALLMENT_ROW, type Installment, type TrackerState } from '@/types/tracker'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -417,5 +417,69 @@ describe('single-parent reorders', () => {
     reorderBills(d, [`grp:${g.id}`, ...[...mine].reverse()])
     expect(d.rows.filter((r) => r.groupId === g.id).map((r) => r.id)).toEqual([...mine].reverse())
     expect(d.rows.filter((r) => r.groupId !== g.id).map((r) => [r.id, r.groupId])).toEqual(others)
+  })
+})
+
+describe('installment helpers', () => {
+  const inst = (o: Partial<Installment> = {}): Installment => ({
+    id: 'a', item: 'a', cardRowId: '', currency: 'SGD', monthly: 10, start: '2026-10', months: 4, ...o,
+  })
+  const build = () => {
+    const d = initialState()
+    d.rate = 40
+    for (const k of ['2026-10', '2026-11', '2026-12', '2027-01']) createMonth(d, k)
+    return d
+  }
+
+  it('installmentPaidMonths counts closed months and paid open months, not unpaid open ones', () => {
+    const d = build()
+    const i = inst()
+    d.installments.push(i)
+    expect(installmentPaidMonths(d, i)).toEqual(['2026-10', '2026-11'])
+    d.months['2026-12'].otherPaid.SGD = true
+    expect(installmentPaidMonths(d, i)).toEqual(['2026-10', '2026-11', '2026-12'])
+  })
+
+  it('installmentPaidMonths uses the card bill paid flag when linked', () => {
+    const d = build()
+    const card = row(d, 'CC: CITI')
+    const i = inst({ cardRowId: card.id, start: '2026-12' })
+    d.installments.push(i)
+    expect(installmentPaidMonths(d, i)).toEqual([])
+    setPaid(d, '2026-12', card.id, true)
+    expect(installmentPaidMonths(d, i)).toEqual(['2026-12'])
+  })
+
+  it('installmentPaidMonths is empty for a zero monthly', () => {
+    const d = build()
+    expect(installmentPaidMonths(d, inst({ monthly: 0 }))).toEqual([])
+  })
+
+  it('installmentsOwed counts remaining payments after the month', () => {
+    const d = build()
+    d.installments.push(inst())
+    expect(installmentsOwed(d, '2026-11')).toBe(20)
+    expect(installmentsOwed(d, '2026-10')).toBe(30)
+    expect(installmentsOwed(d, '2027-01')).toBe(0)
+    expect(installmentsOwed(d, '2027-02')).toBe(0)
+  })
+
+  it('installmentsOwed counts a not-yet-started installment in full', () => {
+    const d = build()
+    d.installments.push(inst({ start: '2027-01' }))
+    expect(installmentsOwed(d, '2026-11')).toBe(40)
+  })
+
+  it('installmentsOwed converts PHP at the month rate', () => {
+    const d = build()
+    d.months['2026-11'].rate = 50
+    d.installments.push(inst({ currency: 'PHP', monthly: 100 }))
+    expect(installmentsOwed(d, '2026-11')).toBe(4)
+  })
+
+  it('isBlankInstallment needs no name and no amount', () => {
+    expect(isBlankInstallment(inst({ item: '  ', monthly: 0 }))).toBe(true)
+    expect(isBlankInstallment(inst({ item: 'x', monthly: 0 }))).toBe(false)
+    expect(isBlankInstallment(inst({ item: '', monthly: 5 }))).toBe(false)
   })
 })
