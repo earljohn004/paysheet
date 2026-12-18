@@ -145,5 +145,11 @@ export const FIELDS: { [K in TableName]: Fields<Snapshot[K][number]> } = {
   },
 }
 
+/**
+ * Every collection's relation to `users`. API rules show a user only their own rows; the
+ * repository sets it on create. Rows don't carry it, so it isn't in FIELDS.
+ */
+export const OWNER_FIELD = 'owner'
+
 /** Row keys holding a record id (relations on the server): strings there, numbers here. */
 export const ID_KEYS = new Set(['id', 'sectionId', 'groupId', 'cardBillId', 'monthId', 'billId'])

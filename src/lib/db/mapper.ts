@@ -2,7 +2,6 @@
 import type { Currency, Installment, MonthData, Row, TrackerState } from '@/types/tracker'
 import type { Snapshot } from './schema'
 
-const SETTINGS_ID = 1
 const num = (id: string) => Number(id)
 const str = (id: number | null) => (id === null ? '' : String(id))
 /** Money is stored as integer cents; the app works in major units. */
@@ -22,7 +21,7 @@ export const emptySnapshot = (): Snapshot => ({
 export function toSnapshot(s: TrackerState): Snapshot {
   const snap = emptySnapshot()
   snap.settings.push({
-    id: SETTINGS_ID,
+    id: num(s.settingsId),
     rate: s.rate,
     defaultIncome: toCents(s.defaultIncome),
     hideTotals: s.hideTotals,
@@ -93,7 +92,7 @@ const byPosition = <T extends { position: number; id: number }>(rows: T[]) =>
 
 /** Returns null when the database is empty (first run). */
 export function fromSnapshot(snap: Snapshot): TrackerState | null {
-  const settings = snap.settings.find((x) => x.id === SETTINGS_ID)
+  const settings = snap.settings[0]
   if (!settings) return null
   const months: Record<string, MonthData> = {}
   const monthKeyById = new Map<number, string>()
@@ -120,6 +119,7 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
     }
   }
   return {
+    settingsId: str(settings.id),
     rate: settings.rate,
     defaultIncome: fromCents(settings.defaultIncome),
     hideTotals: !!settings.hideTotals,

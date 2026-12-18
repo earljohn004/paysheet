@@ -92,8 +92,9 @@ Self-hosted PocketBase v0.42.2 at https://pocketbase.sargsrank.com, a Coolify on
 `/app/pb_hooks`). It is not built from the repo; the root `Dockerfile` is for local runs. Pushing to
 `main` applies new `pb_migrations/` through `scripts/pocketbase-migrate.sh apply` in `pages.yml` (SSH,
 `docker cp`, `migrate up`, restart; secrets `PB_SSH_*`); PRs run the same script in `dry-run` mode from
-`ci.yml` (connection check only). Schema changes ship through the repo, not the dashboard. Every collection's API rules are `@request.auth.id != ""`; public sign-ups are off, the
-one user is created by hand in the dashboard (`/_/`). See `docs/schema.md`.
+`ci.yml` (connection check only). Schema changes ship through the repo, not the dashboard. Every collection has an `owner` relation to `users` (`OWNER_FIELD` in `src/lib/db/schema.ts`), and
+its API rules only let a user see and change their own rows; public sign-ups are off, users are
+created by hand in the dashboard (`/_/`). See `docs/schema.md`.
 `.env` is gitignored; never commit or echo it. Use Context7 for PocketBase docs (library ids
 `/websites/pocketbase_io` and `/pocketbase/js-sdk`).
 
