@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Logo } from '@/components/logo'
 import { cx } from '@/utils/cx'
 import styles from './sign-in.module.css'
 import { signIn } from '@/lib/db'
@@ -25,6 +26,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <div className="app">
       <form className={cx('card', styles.signIn)} onSubmit={submit}>
+        <Logo size={56} />
         <h1>Paysheet</h1>
         <label className="field">
           <span>Email</span>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useMatch, useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Logo } from '@/components/logo'
 import { MonthNav } from '@/components/month-nav'
 import { SignIn } from '@/features/auth/components/sign-in'
 import { InstallmentsView } from '@/features/installments/components/installments-view'
@@ -44,6 +45,11 @@ export default function App() {
   if (!s) {
     return (
       <div className="app">
+        {!loadError && (
+          <div className={styles.loadLogo}>
+            <Logo size={72} />
+          </div>
+        )}
         <p className={styles.loadMsg}>{loadError ? `Couldn't open your saved data: ${loadError}` : 'Opening Paysheet…'}</p>
       </div>
     )
@@ -53,7 +59,9 @@ export default function App() {
     <div className="app">
       <header className={styles.top}>
         <div className={styles.topRow}>
-          <h1>Paysheet</h1>
+          <h1>
+            <Logo lockup size={44} label="Paysheet" />
+          </h1>
           <RateChip
             rate={onSettings ? s.rate : monthRate(s, month)}
             status={rate.status}

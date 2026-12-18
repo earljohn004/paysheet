@@ -22,6 +22,10 @@
   letter-spacing: -0.02em;
 }
 
+.top h1 img {
+  margin: 0;
+}
+
 .tabs {
   display: flex;
   gap: 4px;
@@ -90,6 +94,27 @@ footer {
   text-align: center;
   color: var(--muted);
   padding: 48px 16px;
+}
+
+.load-logo {
+  padding-top: 64px;
+  animation: load-pulse 1.6s ease-in-out infinite;
+}
+
+.load-logo + .load-msg {
+  padding-top: 16px;
+}
+
+@keyframes load-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .load-logo {
+    animation: none;
+  }
 }
 
 .no-entry {
