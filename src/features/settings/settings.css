@@ -72,21 +72,6 @@
   letter-spacing: 0.08em;
   color: var(--muted);
 }
-.settings .pill {
-  flex: none;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.settings .pill:hover {
-  background: var(--tint);
-}
-
 .settings .set-row {
   display: flex;
   align-items: center;
@@ -222,7 +207,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .settings .name-input,
-  .settings .pill,
   .settings .add-btn,
   .settings .drag-handle,
   .settings .icon-btn {

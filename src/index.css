@@ -92,6 +92,29 @@ button {
   box-shadow: 0 0 0 1px var(--line), var(--shadow);
 }
 
+/* Small rounded action button, e.g. "+ Bill", "Edit groups" */
+.pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pill:hover {
+  background: var(--tint);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pill {
+    transition: background-color 0.12s;
+  }
+}
+
 /* ---------- header ---------- */
 
 .top {
