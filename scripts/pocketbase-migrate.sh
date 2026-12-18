@@ -42,4 +42,4 @@ remote="MODE=$mode
 $remote"
 
 send() { if [ "$mode" = apply ]; then tar -C pb_migrations -cf - .; else ls pb_migrations; fi; }
-send | ssh -i ~/.ssh/pb_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "$remote"
+send | ssh -i ~/.ssh/pb_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "$remote"

@@ -90,10 +90,10 @@ Secrets it needs, stored in the GitHub environment `production` (both jobs decla
 
 | Secret | Value |
 | --- | --- |
-| `PB_SSH_HOST` | VPS host name or IP |
+| `PB_SSH_HOST` | The VPS IP, or a DNS-only (grey cloud) host name. Not `pocketbase.sargsrank.com`: Cloudflare proxies it and doesn't forward port 22 |
 | `PB_SSH_USER` | A user in the `docker` group (that is root-equivalent: use a dedicated one) |
 | `PB_SSH_KEY` | Private key for that user only, nothing else uses it |
-| `PB_SSH_KNOWN_HOSTS` | The VPS host key line (`ssh-keyscan -t ed25519 <host>`, checked by hand), so the host is pinned |
+| `PB_SSH_KNOWN_HOSTS` | The VPS host key line (`ssh-keyscan -t ed25519 <value of PB_SSH_HOST>`, checked by hand), so the host is pinned; its first word must equal `PB_SSH_HOST` |
 
 In the app, `VITE_POCKETBASE_URL` sets the server (default https://pocketbase.sargsrank.com). The
 session is kept in localStorage; `openRepository()` refreshes it first, and an expired session goes
