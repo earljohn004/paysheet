@@ -16,6 +16,14 @@ install -m 700 -d ~/.ssh
 (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/pb_key)
 printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+# ssh's own "no host key is known" message doesn't say what is wrong with the value.
+if ! awk -v h="$SSH_HOST" '$1 == h && $2 == "ssh-ed25519" && NF >= 3 { ok = 1 } END { exit !ok }' ~/.ssh/known_hosts; then
+  echo "::error::PB_SSH_KNOWN_HOSTS has no 'ssh-ed25519' line whose first word is exactly PB_SSH_HOST. Expected: <PB_SSH_HOST> ssh-ed25519 <base64 key>"
+  echo "known_hosts lines: $(grep -c . ~/.ssh/known_hosts); first words / key types seen:"
+  awk '{ print "  " (NF >= 2 ? (($1 == h) ? "matches PB_SSH_HOST" : "differs from PB_SSH_HOST") " / " $2 : "(" NF " field)") }' h="$SSH_HOST" ~/.ssh/known_hosts
+  exit 1
+fi
+
 # Runs on the VPS. Stdin: a tar of pb_migrations (apply) or the local file names (dry-run).
 read -r -d '' remote <<'REMOTE' || true
 set -eu
