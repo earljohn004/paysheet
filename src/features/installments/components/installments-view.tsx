@@ -172,23 +172,38 @@ export function InstallmentsView({
     )
   }
 
+  const hide = s.hideTotals
+
   return (
     <main>
       <section className={styles.summary}>
         <div className="card stat">
           <span className="stat-label">Due in {shortLabel(month)} (SGD)</span>
-          <span className="stat-value">{fmtSgd(installmentTotal(s, month, 'SGD'))}</span>
+          <span className="stat-value">{hide ? 'S$ ••••' : fmtSgd(installmentTotal(s, month, 'SGD'))}</span>
         </div>
         <div className="card stat">
           <span className="stat-label">Due in {shortLabel(month)} (PHP)</span>
-          <span className="stat-value">{fmtPhp(installmentTotal(s, month, 'PHP'))}</span>
+          <span className="stat-value">{hide ? '₱ ••••' : fmtPhp(installmentTotal(s, month, 'PHP'))}</span>
         </div>
         <div className="card stat">
           <span className="stat-label">Still owed (SGD)</span>
-          <span className="stat-value">{fmtSgd(installmentsOwed(s, month))}</span>
+          <span className="stat-value">{hide ? 'S$ ••••' : fmtSgd(installmentsOwed(s, month))}</span>
         </div>
       </section>
-      <p className={cx('muted small', styles.instHint)}>Each one adds to its card's bill in the months it's charged.</p>
+      <p className={cx('muted small', styles.instHint)}>
+        Each one adds to its card's bill in the months it's charged.{' '}
+        <button
+          className="pill"
+          aria-pressed={hide}
+          onClick={() =>
+            update((d) => {
+              d.hideTotals = !d.hideTotals
+            })
+          }
+        >
+          {hide ? 'Show amounts' : 'Hide amounts'}
+        </button>
+      </p>
       {options.length >= 3 && (
         <div className={cx('segmented', styles.instFilter)} role="radiogroup" aria-label="Card">
           {options.map((o) => (
