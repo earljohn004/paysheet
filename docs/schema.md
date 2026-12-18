@@ -1,7 +1,7 @@
 # Paysheet data schema
 
 The collections are created by the PocketBase JS migration `pb_migrations/1797062400_paysheet_schema.js`; later files add columns (`1797148800_settings_hide_totals.js`).
-PocketBase applies new files from `pb_migrations/` at boot, in file name order. `src/lib/db/schema.ts` is
+PocketBase applies new files from `pb_migrations/` in file name order (`migrate up`; production gets this from the Pages workflow, see below). `src/lib/db/schema.ts` is
 the app's copy (row types, `COLLECTIONS`, `FIELDS`), and `pnpm test` checks the two still match.
 
 Ids are made by the app (time-based whole numbers, 16 digits), so a record can be created in the
@@ -57,27 +57,36 @@ sections 1─* bill_groups 1─* bills 1─* month_bills *─1 months
 
 ## Setting it up on PocketBase
 
-The server is PocketBase v0.42.2 at https://pocketbase.sargsrank.com, on Coolify. It is built from
-this repo's root `Dockerfile`: `FROM ghcr.io/coollabsio/pocketbase:0.42.2`, then
-`COPY pb_migrations /app/pb_migrations`.
+The server is PocketBase v0.42.2 at https://pocketbase.sargsrank.com, a Coolify one-click service
+(image `ghcr.io/coollabsio/pocketbase:0.42.2`, volumes `pocketbase-data` at `/app/pb_data` and
+`pocketbase-hooks` at `/app/pb_hooks`). It is not built from this repo. The root `Dockerfile` is the same
+image plus `pb_migrations/`, used for running PocketBase locally (see CONTRIBUTING.md).
 
-The migration creates the 7 collections, sets every API rule to `@request.auth.id != ""` (signed-in
-users only), sets `users.createRule = null` (no public sign-ups) and turns on the batch API
-(max 1000 requests).
+The first migration creates the 7 collections, sets every API rule to `@request.auth.id != ""`
+(signed-in users only), sets `users.createRule = null` (no public sign-ups) and turns on the batch API
+(max 1000 requests). The one user is created by hand in the dashboard (`/_/`, `users` > New record).
+PocketBase allows any origin (CORS) by default; access is controlled by sign-in.
 
-In Coolify:
+Schema changes ship by pushing a new `pb_migrations/<unix ts>_*.js` file with the matching `schema.ts`
+edit. Don't edit collections in the dashboard: they would drift from the repo.
 
-1. Change the existing PocketBase resource from the compose image to a Dockerfile build of this
-   repo's `main` branch.
-2. Reattach the same `pocketbase-data` volume at `/app/pb_data` (data, users, settings) and
-   `pocketbase-hooks` at `/app/pb_hooks`. Port 8080 (the coollabs image's port); keep
-   `SERVICE_URL_POCKETBASE_8080`.
-3. Deploy. Check that the dashboard lists the 7 Paysheet collections.
-4. In the dashboard (`/_/`), open the `users` collection and create the one user (New record).
-5. CORS: PocketBase allows any origin by default. Access is controlled by sign-in.
+### How migrations reach production
 
-Schema changes ship by pushing a new `pb_migrations/<unix ts>_*.js` file with the matching
-`schema.ts` edit. Don't edit collections in the dashboard: they would drift from the repo.
+The "Apply PocketBase migrations" step in `.github/workflows/pages.yml` runs on every push to `main`,
+after the tests and before the build. It SSHes to the VPS, streams `pb_migrations/` into the PocketBase
+container with `docker cp`, runs `/app/pocketbase migrate up` and restarts the container unless it
+reported nothing new (a running server caches its collections). Applied migrations are recorded in
+`pb_data`, so re-running is a no-op. It fails if `docker ps --filter name=pocketbase` doesn't match
+exactly one container.
+
+Repository secrets it needs:
+
+| Secret | Value |
+| --- | --- |
+| `PB_SSH_HOST` | VPS host name or IP |
+| `PB_SSH_USER` | A user in the `docker` group (that is root-equivalent: use a dedicated one) |
+| `PB_SSH_KEY` | Private key for that user only, nothing else uses it |
+| `PB_SSH_KNOWN_HOSTS` | The VPS host key line (`ssh-keyscan -t ed25519 <host>`, checked by hand), so the host is pinned |
 
 In the app, `VITE_POCKETBASE_URL` sets the server (default https://pocketbase.sargsrank.com). The
 session is kept in localStorage; `openRepository()` refreshes it first, and an expired session goes
