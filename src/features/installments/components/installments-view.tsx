@@ -1,3 +1,4 @@
+import { HideAmountsToggle } from '@/components/hide-amounts-toggle'
 import styles from '../installments.module.css'
 import { cx } from '@/utils/cx'
 import { useEffect, useState } from 'react'
@@ -192,17 +193,7 @@ export function InstallmentsView({
       </section>
       <p className={cx('muted small', styles.instHint)}>
         Each one adds to its card's bill in the months it's charged.{' '}
-        <button
-          className="pill"
-          aria-pressed={hide}
-          onClick={() =>
-            update((d) => {
-              d.hideTotals = !d.hideTotals
-            })
-          }
-        >
-          {hide ? 'Show amounts' : 'Hide amounts'}
-        </button>
+        <HideAmountsToggle hide={hide} update={update} />
       </p>
       {options.length >= 3 && (
         <div className={cx('segmented', styles.instFilter)} role="radiogroup" aria-label="Card">

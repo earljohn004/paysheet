@@ -1,3 +1,4 @@
+import { HideAmountsToggle } from '@/components/hide-amounts-toggle'
 import styles from '../bills.module.css'
 import { cx } from '@/utils/cx'
 import { useState } from 'react'
@@ -30,17 +31,7 @@ export function MonthView(props: {
         <div className={cx(styles.heroNet, sum.net < 0 && styles.neg)}>
           <div className="row-between">
             <span className="stat-label">Net</span>
-            <button
-              className="pill"
-              aria-pressed={hide}
-              onClick={() =>
-                update((d) => {
-                  d.hideTotals = !d.hideTotals
-                })
-              }
-            >
-              {hide ? 'Show amounts' : 'Hide amounts'}
-            </button>
+            <HideAmountsToggle hide={hide} update={update} />
           </div>
           <span className={styles.heroValue}>{hide ? mask : fmtSgd(sum.net)}</span>
           {!hide && <span className={styles.statSub}>{Math.round(sum.pct * 100)}% of income</span>}
