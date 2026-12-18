@@ -1,3 +1,4 @@
+import '../bills.css'
 import { useState } from 'react'
 import { NumInput } from '@/components/num-input'
 import { GroupCard, type Filter } from './group-card'

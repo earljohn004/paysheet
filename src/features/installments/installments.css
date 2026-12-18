@@ -1,3 +1,13 @@
+.inst-filter {
+  display: flex;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.inst-filter button {
+  white-space: nowrap;
+}
+
 .inst-hint {
   margin: 8px 4px 12px;
 }
