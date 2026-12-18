@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import styles from './rate-chip.module.css'
 import { NumInput } from '@/components/num-input'
 import { useClickOutside } from '@/hooks/use-click-outside'
+import { cx } from '@/utils/cx'
 
 export type RateStatus = 'loading' | 'live' | 'manual' | 'failed'
 
@@ -14,13 +16,13 @@ export function RateChip(props: { rate: number; status: RateStatus; onChange: (v
     failed: 'Live rate unavailable',
   }[props.status]
   return (
-    <div className="rate" ref={ref}>
-      <button className="chip" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className={`dot-status ${props.status}`} />
+    <div className={styles.rate} ref={ref}>
+      <button className={styles.chip} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className={cx(styles.dotStatus, styles[props.status])} />
         S$1 = ₱{props.rate.toLocaleString('en-US', { maximumFractionDigits: 4 })}
       </button>
       {open && (
-        <div className="popover rate-pop">
+        <div className={cx('popover', styles.ratePop)}>
           <label className="field">
             <span>1 SGD in PHP</span>
             <NumInput value={props.rate} onChange={props.onChange} ariaLabel="PHP per SGD" />

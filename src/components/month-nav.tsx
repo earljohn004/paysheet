@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import styles from './month-nav.module.css'
+import { cx } from '@/utils/cx'
 import { useClickOutside } from '@/hooks/use-click-outside'
 import { MONTH_NAMES, addMonths, currentKey, fromKey, keyLabel, toKey } from '@/lib/state'
 import type { MonthKey } from '@/types/tracker'
@@ -11,44 +13,44 @@ export function MonthNav({ month, known, onChange }: { month: MonthKey; known: s
   const today = currentKey()
 
   return (
-    <div className="month-nav" ref={ref}>
-      <button className="nav-arrow" aria-label="Previous month" onClick={() => onChange(addMonths(month, -1))}>
+    <div className={styles.monthNav} ref={ref}>
+      <button className={styles.navArrow} aria-label="Previous month" onClick={() => onChange(addMonths(month, -1))}>
         ‹
       </button>
       <button
-        className="month-title"
+        className={styles.monthTitle}
         aria-expanded={open}
         onClick={() => {
           setYear(sel.year)
           setOpen((o) => !o)
         }}
       >
-        {keyLabel(month)} <span className="caret">▾</span>
+        {keyLabel(month)} <span className={styles.caret}>▾</span>
       </button>
-      <button className="nav-arrow" aria-label="Next month" onClick={() => onChange(addMonths(month, 1))}>
+      <button className={styles.navArrow} aria-label="Next month" onClick={() => onChange(addMonths(month, 1))}>
         ›
       </button>
 
       {open && (
-        <div className="popover picker" role="dialog" aria-label="Pick a month">
-          <div className="picker-head">
-            <button className="nav-arrow small" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
+        <div className={cx('popover', styles.picker)} role="dialog" aria-label="Pick a month">
+          <div className={styles.pickerHead}>
+            <button className={cx(styles.navArrow, styles.small)} aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
               ‹
             </button>
             <strong>{year}</strong>
-            <button className="nav-arrow small" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
+            <button className={cx(styles.navArrow, styles.small)} aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
               ›
             </button>
           </div>
-          <div className="picker-grid">
+          <div className={styles.pickerGrid}>
             {MONTH_NAMES.map((name, i) => {
               const k = toKey(year, i)
-              const cls = [
-                'pm',
-                k === month ? 'selected' : '',
-                k === today ? 'today' : '',
-                known.includes(k) ? 'has-data' : '',
-              ].join(' ')
+              const cls = cx(
+                styles.pm,
+                k === month && styles.selected,
+                k === today && styles.today,
+                known.includes(k) && styles.hasData,
+              )
               return (
                 <button
                   key={name}
@@ -65,7 +67,7 @@ export function MonthNav({ month, known, onChange }: { month: MonthKey; known: s
           </div>
           <div className="row-between">
             <span className="muted small">
-              <span className="legend-dot" /> has bills
+              <span className={styles.legendDot} /> has bills
             </span>
             <button
               className="link"

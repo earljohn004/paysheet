@@ -1,4 +1,5 @@
-import '../installments.css'
+import styles from '../installments.module.css'
+import { cx } from '@/utils/cx'
 import { useState } from 'react'
 import { ChevronIcon, TrashIcon } from '@/components/icons'
 import { NumInput } from '@/components/num-input'
@@ -38,40 +39,40 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
     const cardLabel = cards.find((c) => c.id === i.cardRowId)?.label ?? 'No card'
     const fmt = i.currency === 'PHP' ? fmtPhp : fmtSgd
     return (
-      <li key={i.id} className={`inst-row ${n === null ? 'idle' : ''} ${isOpen ? 'open' : ''}`}>
-        <button className="inst-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i.id)}>
-          <span className="inst-main">
-            <span className={`inst-name ${i.item ? '' : 'empty'}`}>{i.item || 'Untitled'}</span>
-            <span className="inst-sub">
+      <li key={i.id} className={cx(styles.instRow, n === null && styles.idle, isOpen && styles.open)}>
+        <button className={styles.instHead} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i.id)}>
+          <span className={styles.instMain}>
+            <span className={cx(styles.instName, !i.item && styles.empty)}>{i.item || 'Untitled'}</span>
+            <span className={styles.instSub}>
               {cardLabel} · {shortLabel(i.start)}–{shortLabel(end)}
             </span>
-            <span className="inst-prog">
+            <span className={styles.instProg}>
               {n !== null ? (
                 <>
                   <span className="bar" aria-hidden>
                     <span className="bar-fill" style={{ width: `${(n / Math.max(1, i.months)) * 100}%` }} />
                   </span>
-                  <span className="inst-count">
+                  <span className={styles.instCount}>
                     {n} of {i.months}
                   </span>
                 </>
               ) : (
-                <span className="inst-pill">Not charged</span>
+                <span className={styles.instPill}>Not charged</span>
               )}
             </span>
           </span>
-          <span className="inst-amount">{fmt(i.monthly)}</span>
-          <ChevronIcon className="inst-chev" />
+          <span className={styles.instAmount}>{fmt(i.monthly)}</span>
+          <ChevronIcon className={styles.instChev} />
         </button>
         {isOpen && (
-          <div className="inst-body">
+          <div className={styles.instBody}>
             <input
               className="name-input"
               value={i.item}
               placeholder="What did you buy?"
               onChange={(e) => edit(i.id, (x) => (x.item = e.target.value))}
             />
-            <div className="inst-grid">
+            <div className={styles.instGrid}>
               <label className="field">
                 <span>Card</span>
                 <select
@@ -95,7 +96,7 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
               </label>
               <label className="field">
                 <span>Monthly</span>
-                <div className="with-select">
+                <div className={styles.withSelect}>
                   <select value={i.currency} onChange={(e) => edit(i.id, (x) => (x.currency = e.target.value as Currency))}>
                     <option value="SGD">S$</option>
                     <option value="PHP">₱</option>
@@ -117,7 +118,7 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
               </label>
             </div>
             <button
-              className="inst-remove"
+              className={styles.instRemove}
               onClick={() => update((d) => void (d.installments = d.installments.filter((x) => x.id !== i.id)))}
             >
               <TrashIcon /> Remove
@@ -130,7 +131,7 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
 
   return (
     <main>
-      <section className="summary two">
+      <section className={cx(styles.summary, styles.two)}>
         <div className="card stat">
           <span className="stat-label">Due in {shortLabel(month)} (SGD)</span>
           <span className="stat-value">{fmtSgd(installmentTotal(s, month, 'SGD'))}</span>
@@ -140,9 +141,9 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
           <span className="stat-value">{fmtPhp(installmentTotal(s, month, 'PHP'))}</span>
         </div>
       </section>
-      <p className="muted small inst-hint">Each one adds to its card's bill in the months it's charged.</p>
+      <p className={cx('muted small', styles.instHint)}>Each one adds to its card's bill in the months it's charged.</p>
       {options.length >= 3 && (
-        <div className="segmented inst-filter" role="radiogroup" aria-label="Card">
+        <div className={cx('segmented', styles.instFilter)} role="radiogroup" aria-label="Card">
           {options.map((o) => (
             <button key={o.key} role="radio" aria-checked={filterKey === o.key} onClick={() => setCardFilter(o.key)}>
               {o.label} <span className="muted">{o.n}</span>
@@ -153,13 +154,13 @@ export function InstallmentsView({ s, month, update }: { s: TrackerState; month:
 
       {active.length > 0 && (
         <div className="card">
-          <ul className="inst-list">{active.map(row)}</ul>
+          <ul className={styles.instList}>{active.map(row)}</ul>
         </div>
       )}
-      {later.length > 0 && <h3 className="sub-head">Not charged this month</h3>}
+      {later.length > 0 && <h3 className={styles.subHead}>Not charged this month</h3>}
       {later.length > 0 && (
         <div className="card">
-          <ul className="inst-list">{later.map(row)}</ul>
+          <ul className={styles.instList}>{later.map(row)}</ul>
         </div>
       )}
 

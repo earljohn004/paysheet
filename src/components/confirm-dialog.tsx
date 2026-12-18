@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import styles from './confirm-dialog.module.css'
 
 export function ConfirmDialog(props: {
   title: string
@@ -17,7 +18,7 @@ export function ConfirmDialog(props: {
   return (
     <dialog
       ref={ref}
-      className="confirm"
+      className={styles.confirm}
       aria-labelledby="confirm-title"
       onCancel={(e) => {
         e.preventDefault()
@@ -26,8 +27,8 @@ export function ConfirmDialog(props: {
     >
       <h2 id="confirm-title">{props.title}</h2>
       <p className="muted">{props.body}</p>
-      <div className="confirm-actions">
-        <button className="ghost-btn" onClick={props.onCancel}>
+      <div className={styles.confirmActions}>
+        <button className={styles.ghostBtn} onClick={props.onCancel}>
           Not now
         </button>
         <button className="primary-btn" ref={ok} onClick={props.onConfirm}>

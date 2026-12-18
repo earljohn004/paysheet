@@ -1,4 +1,5 @@
-import '../bills.css'
+import styles from '../bills.module.css'
+import { cx } from '@/utils/cx'
 import { useState } from 'react'
 import { NumInput } from '@/components/num-input'
 import { GroupCard, type Filter } from './group-card'
@@ -23,14 +24,14 @@ export function MonthView(props: {
 
   return (
     <main>
-      <section className="card hero">
-        <div className={`hero-net ${sum.net < 0 ? 'neg' : ''}`}>
+      <section className={cx('card', styles.hero)}>
+        <div className={cx(styles.heroNet, sum.net < 0 && styles.neg)}>
           <span className="stat-label">Net</span>
-          <span className="hero-value">{fmtSgd(sum.net)}</span>
-          <span className="stat-sub">{(sum.pct * 100).toFixed(2)}% of income</span>
+          <span className={styles.heroValue}>{fmtSgd(sum.net)}</span>
+          <span className={styles.statSub}>{(sum.pct * 100).toFixed(2)}% of income</span>
         </div>
-        <div className="hero-side">
-          <div className="hero-fig income">
+        <div className={styles.heroSide}>
+          <div className={styles.heroFig}>
             <span className="stat-label">Income</span>
             <div className="stat-input">
               <span>S$</span>
@@ -45,13 +46,13 @@ export function MonthView(props: {
               />
             </div>
           </div>
-          <div className="hero-fig expenses">
+          <div className={styles.heroFig}>
             <span className="stat-label">Expenses</span>
             <span className="stat-value">{fmtSgd(sum.expenses)}</span>
-            {m.adjustment !== 0 && <span className="stat-sub">incl. adjustment {fmtSgd(m.adjustment)}</span>}
+            {m.adjustment !== 0 && <span className={styles.statSub}>incl. adjustment {fmtSgd(m.adjustment)}</span>}
           </div>
         </div>
-        <div className="hero-progress">
+        <div className={styles.heroProgress}>
           <div className="row-between">
             <strong>
               {sum.paidCount} of {sum.count} bills paid
@@ -64,7 +65,7 @@ export function MonthView(props: {
         </div>
       </section>
 
-      <div className="row-between filter-row">
+      <div className={cx('row-between', styles.filterRow)}>
         <div className="segmented" role="radiogroup" aria-label="Show">
           {(['all', 'pending', 'paid'] as Filter[]).map((f) => (
             <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>
@@ -81,10 +82,10 @@ export function MonthView(props: {
         const groups = shownGroups.filter((g) => g.sectionId === sec.id)
         const total = groups.reduce((a, g) => a + (sum.t[g.id]?.sgd ?? 0), 0)
         return (
-          <section key={sec.id} className="group">
-            <div className="group-head">
+          <section key={sec.id} className={styles.group}>
+            <div className={styles.groupHead}>
               <h2>{sec.name}</h2>
-              <span className="group-total">{fmtSgd(total)}</span>
+              <span className={styles.groupTotal}>{fmtSgd(total)}</span>
             </div>
             {groups.length === 0 && (
               <div className="row-between">
@@ -109,7 +110,7 @@ export function MonthView(props: {
         )
       })}
 
-      <section className="card adjust">
+      <section className={cx('card', styles.adjust)}>
         <div>
           <strong>Adjustments</strong>
           <p className="muted small">Added to this month's expenses. Use a minus to take away.</p>

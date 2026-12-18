@@ -1,3 +1,5 @@
+import styles from '../settings.module.css'
+import { cx } from '@/utils/cx'
 import type { ReactNode } from 'react'
 import {
   DndContext,
@@ -43,7 +45,7 @@ export function FlatSortable({ items, onMove }: { items: FlatItem[]; onMove: (id
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="sort-list">
+        <ul className={styles.sortList}>
           {items.map((it) => (
             <SortItem key={it.id} item={it} />
           ))}
@@ -63,7 +65,7 @@ export function SortItem({ item }: { item: FlatItem }) {
     <button
       type="button"
       ref={setActivatorNodeRef}
-      className="drag-handle"
+      className={styles.dragHandle}
       aria-label={`Drag ${item.label}`}
       {...attributes}
       {...listeners}
@@ -75,7 +77,7 @@ export function SortItem({ item }: { item: FlatItem }) {
     <li
       ref={setNodeRef}
       style={style}
-      className={`sort-item ${item.header ? 'sort-header' : ''} ${isDragging ? 'dragging' : ''}`}
+      className={cx(styles.sortItem, item.header && styles.sortHeader, isDragging && styles.dragging)}
     >
       {item.render(handle)}
     </li>
