@@ -1,0 +1,2 @@
+# Only tests related to staged source files; pre-push runs the full suite.
+pnpm vitest related --run --passWithNoTests $(git diff --cached --name-only --diff-filter=ACM -- 'src/*.ts' 'src/*.tsx')

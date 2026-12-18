@@ -26,6 +26,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # A failing test on main stops the deploy.
+      - run: pnpm test
       - run: pnpm build
       # GitHub Pages has no SPA fallback: serve the app for deep links like /paysheet/settings.
       - run: cp dist/index.html dist/404.html
