@@ -16,3 +16,12 @@ pnpm dev
 pnpm test        # schema matches migration, month history, save and load
 pnpm build      # output in dist/, served from /paysheet/
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for running PocketBase
+locally, the PR checklist and how to split big changes into stacked PRs.
+
+## License
+
+[MIT](LICENSE.txt). Fork it, change it and run it as your own.
