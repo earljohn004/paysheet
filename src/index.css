@@ -680,7 +680,7 @@ footer {
 }
 
 /* ---------- month entries ---------- */
-.loading {
+.load-msg {
   text-align: center;
   color: var(--muted);
   padding: 48px 16px;
