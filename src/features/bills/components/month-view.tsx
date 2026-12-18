@@ -20,51 +20,72 @@ export function MonthView(props: {
   const sum = monthSummary(s, month)
   const shownGroups = visibleGroups(s, month)
   if (!m) return null
+  const hide = s.hideTotals
+  const mask = 'S$ ••••'
   const pctPaid = sum.bills > 0 ? Math.min(100, (sum.paid / sum.bills) * 100) : 0
 
   return (
     <main>
       <section className={cx('card', styles.hero)}>
         <div className={cx(styles.heroNet, sum.net < 0 && styles.neg)}>
-          <span className="stat-label">Net</span>
-          <span className={styles.heroValue}>{fmtSgd(sum.net)}</span>
-          <span className={styles.statSub}>{Math.round(sum.pct * 100)}% of income</span>
+          <div className="row-between">
+            <span className="stat-label">Net</span>
+            <button
+              className="pill"
+              aria-pressed={hide}
+              onClick={() =>
+                update((d) => {
+                  d.hideTotals = !d.hideTotals
+                })
+              }
+            >
+              {hide ? 'Show amounts' : 'Hide amounts'}
+            </button>
+          </div>
+          <span className={styles.heroValue}>{hide ? mask : fmtSgd(sum.net)}</span>
+          {!hide && <span className={styles.statSub}>{Math.round(sum.pct * 100)}% of income</span>}
         </div>
         <div className={styles.heroSide}>
           <div className={styles.heroFig}>
             <span className="stat-label">Income</span>
-            <div className="stat-input">
-              <span>S$</span>
-              <NumInput
-                value={sum.income}
-                ariaLabel="Income in SGD"
-                onChange={(v) =>
-                  update((d) => {
-                    d.months[month].income = v
-                  })
-                }
-              />
-            </div>
-          </div>
-          <div className={styles.heroFig}>
-            <span className="stat-label">Expenses</span>
-            <span className="stat-value">{fmtSgd(sum.expenses)}</span>
-            <label className={styles.adjustLine} title="A minus takes away from expenses">
-              <span>Adjustment</span>
-              <span className="stat-input">
+            {hide ? (
+              <span className="stat-value">{mask}</span>
+            ) : (
+              <div className="stat-input">
                 <span>S$</span>
                 <NumInput
-                  value={m.adjustment}
-                  ariaLabel="Adjustment in SGD"
+                  value={sum.income}
+                  ariaLabel="Income in SGD"
                   onChange={(v) =>
                     update((d) => {
-                      d.months[month].adjustment = v
+                      d.months[month].income = v
                     })
                   }
                 />
-              </span>
-              <small>minus takes away</small>
-            </label>
+              </div>
+            )}
+          </div>
+          <div className={styles.heroFig}>
+            <span className="stat-label">Expenses</span>
+            <span className="stat-value">{hide ? mask : fmtSgd(sum.expenses)}</span>
+            {!hide && (
+              <label className={styles.adjustLine} title="A minus takes away from expenses">
+                <span>Adjustment</span>
+                <span className="stat-input">
+                  <span>S$</span>
+                  <NumInput
+                    value={m.adjustment}
+                    ariaLabel="Adjustment in SGD"
+                    onChange={(v) =>
+                      update((d) => {
+                        d.months[month].adjustment = v
+                      })
+                    }
+                  />
+                </span>
+                <small>minus takes away</small>
+              </label>
+            )}
           </div>
         </div>
         <div className={styles.heroProgress}>

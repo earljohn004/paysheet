@@ -9,6 +9,7 @@ export interface SettingsRow {
   id: number
   rate: number
   defaultIncome: number
+  hideTotals: boolean
 }
 
 export interface SectionRow {
@@ -95,7 +96,7 @@ type Fields<R> = { [K in keyof R]: string }
 
 /** Row key → PocketBase field name, for every field of every collection (including id). */
 export const FIELDS: { [K in TableName]: Fields<Snapshot[K][number]> } = {
-  settings: { id: 'id', rate: 'rate', defaultIncome: 'default_income' },
+  settings: { id: 'id', rate: 'rate', defaultIncome: 'default_income', hideTotals: 'hide_totals' },
   sections: { id: 'id', name: 'name', position: 'position', archived: 'archived' },
   billGroups: {
     id: 'id',

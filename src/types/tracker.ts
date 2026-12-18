@@ -73,6 +73,8 @@ export interface TrackerState {
   /** 1 SGD in PHP, copied into new months */
   rate: number
   defaultIncome: number
+  /** Mask Net, Income and Expenses on the Bills page */
+  hideTotals: boolean
   sections: Section[]
   groups: Group[]
   rows: Row[]

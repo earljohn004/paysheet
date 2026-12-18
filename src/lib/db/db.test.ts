@@ -99,6 +99,14 @@ describe('records', () => {
     expect(isEmpty(diff(roundTrip(toSnapshot(s)), toSnapshot(s)))).toBe(true)
   })
 
+  it('round-trips the hide-totals flag through the settings row', () => {
+    const s = change(initialState(), (d) => {
+      d.hideTotals = true
+    })
+    expect(toSnapshot(s).settings[0].hideTotals).toBe(true)
+    expect(fromSnapshot(roundTrip(toSnapshot(s)))!.hideTotals).toBe(true)
+  })
+
   it('stores money as integer cents', () => {
     let s = initialState()
     s = change(s, (d) => {

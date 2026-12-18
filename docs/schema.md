@@ -1,6 +1,6 @@
 # Paysheet data schema
 
-The collections are created by one PocketBase JS migration, `pb_migrations/1797062400_paysheet_schema.js`.
+The collections are created by the PocketBase JS migration `pb_migrations/1797062400_paysheet_schema.js`; later files add columns (`1797148800_settings_hide_totals.js`).
 PocketBase applies new files from `pb_migrations/` at boot, in file name order. `src/lib/db/schema.ts` is
 the app's copy (row types, `COLLECTIONS`, `FIELDS`), and `pnpm test` checks the two still match.
 
@@ -18,7 +18,7 @@ Each table below is a base collection.
 
 | Table | One row is | Main columns |
 | --- | --- | --- |
-| `settings` | The values a new month starts from (always `id = 1`) | `rate` (1 SGD in PHP), `default_income` (SGD) |
+| `settings` | The values a new month starts from (always `id = 1`) | `rate` (1 SGD in PHP), `default_income` (SGD), `hide_totals` (masks Net, Income and Expenses on Bills) |
 | `sections` | A heading on the Bills page, like Fixed | `name`, `position`, `archived` |
 | `bill_groups` | A box of bills in one currency, like Singapore | `section_id`, `name`, `currency` (`SGD`/`PHP`), `position`, `archived` |
 | `bills` | A bill in Settings (the template for new months) | `group_id`, `label`, `mode` (`monthly`, `fixed`, `card`), `default_amount`, `position`, `archived` |
@@ -85,7 +85,7 @@ back to the sign-in screen.
 
 ## Code map
 
-- `pb_migrations/1797062400_paysheet_schema.js`: the collections and API rules.
+- `pb_migrations/`: `1797062400_paysheet_schema.js` creates the collections and API rules; later files alter them.
 - `src/lib/db/schema.ts`: row types, `COLLECTIONS` (parent to child, the write order), `FIELDS` (row key to PocketBase field name).
 - `src/lib/db/migration.test.ts`: fails if the migration's fields drift from `FIELDS`.
 - `src/lib/db/mapper.ts`: app state to rows and back (money to cents).
