@@ -21,7 +21,12 @@ export const emptySnapshot = (): Snapshot => ({
 
 export function toSnapshot(s: TrackerState): Snapshot {
   const snap = emptySnapshot()
-  snap.settings.push({ id: SETTINGS_ID, rate: s.rate, defaultIncome: toCents(s.defaultIncome) })
+  snap.settings.push({
+    id: SETTINGS_ID,
+    rate: s.rate,
+    defaultIncome: toCents(s.defaultIncome),
+    hideTotals: s.hideTotals,
+  })
   s.sections.forEach((x, position) =>
     snap.sections.push({ id: num(x.id), name: x.name, position, archived: !!x.archived }),
   )
@@ -117,6 +122,7 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
   return {
     rate: settings.rate,
     defaultIncome: fromCents(settings.defaultIncome),
+    hideTotals: !!settings.hideTotals,
     sections: byPosition(snap.sections).map((x) => ({
       id: str(x.id),
       name: x.name,

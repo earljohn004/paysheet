@@ -112,7 +112,7 @@ export function initialState(): TrackerState {
       for (const [label, mode] of g.bills) rows.push({ id: uid('r'), label, groupId, mode, defaultAmount: 0 })
     }
   }
-  return { rate: 44, defaultIncome: 0, sections, groups, rows, months: {}, installments: [] }
+  return { rate: 44, defaultIncome: 0, hideTotals: false, sections, groups, rows, months: {}, installments: [] }
 }
 
 /* ---------------- What is still in use ---------------- */

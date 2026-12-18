@@ -23,3 +23,23 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+
+  # Proves the SSH secrets and the PocketBase container work, and lists pending migrations. Changes nothing.
+  # Skipped for forks and Dependabot: they get no secrets.
+  pocketbase-dry-run:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    # Holds the PB_SSH_* secrets; its deployment branch rules must allow pull request refs.
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dry-run PocketBase migrations
+        env:
+          SSH_HOST: ${{ secrets.PB_SSH_HOST }}
+          SSH_USER: ${{ secrets.PB_SSH_USER }}
+          SSH_KEY: ${{ secrets.PB_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PB_SSH_KNOWN_HOSTS }}
+        run: scripts/pocketbase-migrate.sh dry-run

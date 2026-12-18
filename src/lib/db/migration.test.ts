@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COLLECTIONS, FIELDS, type TableName } from './schema'
 
@@ -10,10 +10,8 @@ interface Config {
 }
 
 function runMigration() {
-  const source = readFileSync(
-    new URL('../../../pb_migrations/1797062400_paysheet_schema.js', import.meta.url),
-    'utf8',
-  )
+  const dir = new URL('../../../pb_migrations/', import.meta.url)
+  const files = readdirSync(dir).filter((f) => f.endsWith('.js')).sort()
   const saved: Config[] = []
   const users = { id: 'users_id', name: 'users', createRule: '' as string | null }
   const settings = { batch: {} as Record<string, unknown> }
@@ -21,6 +19,12 @@ function runMigration() {
     config: Config
     constructor(config: Config) {
       this.config = config
+    }
+  }
+  class BoolField {
+    name: string
+    constructor(config: { name: string }) {
+      this.name = config.name
     }
   }
   let up: (app: unknown) => void = () => {}
@@ -31,12 +35,19 @@ function runMigration() {
     save: (x: unknown) => {
       if (x instanceof Collection) saved.push(x.config)
     },
-    findCollectionByNameOrId: (name: string) =>
-      name === 'users' ? users : { id: name + '_id', name },
+    findCollectionByNameOrId: (name: string) => {
+      if (name === 'users') return users
+      const found = saved.find((c) => c.name === name)
+      if (found) return { id: name + '_id', name, fields: { add: (f: { name: string }) => found.fields.push(f) } }
+      return { id: name + '_id', name }
+    },
     settings: () => settings,
   }
-  new Function('migrate', 'Collection', source)(migrate, Collection)
-  up(app)
+  for (const file of files) {
+    const source = readFileSync(new URL(file, dir), 'utf8')
+    new Function('migrate', 'Collection', 'BoolField', source)(migrate, Collection, BoolField)
+    up(app)
+  }
   return { saved, users, settings }
 }
 

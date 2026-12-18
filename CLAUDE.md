@@ -46,7 +46,7 @@ request (one server transaction), removes children-first, then creates/updates p
 (expired → back to sign-in). Server URL from `VITE_POCKETBASE_URL`. No local copy of the data is
 kept in the browser.
 
-**Schema source of truth.** `pb_migrations/<unix ts>_*.js` is what PocketBase runs at boot.
+**Schema source of truth.** `pb_migrations/<unix ts>_*.js` is what PocketBase runs (`migrate up`).
 `src/lib/db/schema.ts` is the app's copy (row types, `COLLECTIONS`, `FIELDS`); `src/lib/db/migration.test.ts` fails
 if the migration's fields drift from `FIELDS`. A schema change = new migration file + matching
 `schema.ts` edit. Keep new collections in parent→child order in `COLLECTIONS`.
@@ -87,12 +87,13 @@ enforces this (`no-restricted-imports` overrides in `.oxlintrc.json`).
 
 ## Backend: PocketBase
 
-Self-hosted PocketBase v0.42.2 on Coolify at https://pocketbase.sargsrank.com. Coolify builds the
-root `Dockerfile` (coollabsio PocketBase image + `pb_migrations/`); volumes `pocketbase-data` →
-`/app/pb_data` and `pocketbase-hooks` → `/app/pb_hooks`. New migrations apply at boot, so schema
-changes ship by pushing to `main`, not through the dashboard. Every collection's API rules are
-`@request.auth.id != ""`; public sign-ups are off, the one user is created by hand in the dashboard
-(`/_/`). See `docs/schema.md`.
+Self-hosted PocketBase v0.42.2 at https://pocketbase.sargsrank.com, a Coolify one-click service
+(`ghcr.io/coollabsio/pocketbase:0.42.2`; volumes `pocketbase-data` → `/app/pb_data`, `pocketbase-hooks` →
+`/app/pb_hooks`). It is not built from the repo; the root `Dockerfile` is for local runs. Pushing to
+`main` applies new `pb_migrations/` through `scripts/pocketbase-migrate.sh apply` in `pages.yml` (SSH,
+`docker cp`, `migrate up`, restart; secrets `PB_SSH_*`); PRs run the same script in `dry-run` mode from
+`ci.yml` (connection check only). Schema changes ship through the repo, not the dashboard. Every collection's API rules are `@request.auth.id != ""`; public sign-ups are off, the
+one user is created by hand in the dashboard (`/_/`). See `docs/schema.md`.
 `.env` is gitignored; never commit or echo it. Use Context7 for PocketBase docs (library ids
 `/websites/pocketbase_io` and `/pocketbase/js-sdk`).
 
