@@ -46,6 +46,26 @@ export const currentKey = () => {
   return toKey(d.getFullYear(), d.getMonth())
 }
 
+export type DueTone = '' | 'soon' | 'late'
+
+/** "Due 6th · in 3 days" for a bill's due day; countdown only in today's month and while unpaid. */
+export function dueLabel(dueDay: number | undefined, month: MonthKey, today: Date, paid: boolean): { text: string; tone: DueTone } {
+  if (!dueDay) return { text: '', tone: '' }
+  const { year, month0 } = fromKey(month)
+  const day = Math.min(dueDay, new Date(year, month0 + 1, 0).getDate())
+  const v = day % 100
+  const ord = `${day}${v >= 11 && v <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][day % 10] ?? 'th')}`
+  const base = `Due ${ord}`
+  if (paid || month !== toKey(today.getFullYear(), today.getMonth())) return { text: base, tone: '' }
+  // Date.UTC on calendar fields ignores time of day and DST.
+  const diff = (Date.UTC(year, month0, day) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000
+  const tone: DueTone = diff < 0 ? 'late' : diff <= 3 ? 'soon' : ''
+  if (diff > 1) return { text: `${base} · in ${diff} days`, tone }
+  if (diff === 1) return { text: `${base} · tomorrow`, tone }
+  if (diff === 0) return { text: `${base} · today`, tone }
+  return { text: `${base} · overdue ${-diff} day${diff === -1 ? '' : 's'}`, tone }
+}
+
 
 /** Row labels from your sheet. No amounts here: the page is public, you type them in. */
 type SeedBill = [string, BillMode]

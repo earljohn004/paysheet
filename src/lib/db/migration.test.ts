@@ -48,6 +48,11 @@ function runMigration({ rows = 0, userIds = [] }: Input = {}) {
       this.name = config.name
     }
   }
+  class NumberField {
+    constructor(config: Field) {
+      Object.assign(this, { type: 'number', ...config })
+    }
+  }
   class RelationField {
     constructor(config: Field) {
       Object.assign(this, { type: 'relation', ...config })
@@ -75,10 +80,11 @@ function runMigration({ rows = 0, userIds = [] }: Input = {}) {
   }
   for (const file of files) {
     const source = readFileSync(new URL(file, dir), 'utf8')
-    new Function('migrate', 'Collection', 'BoolField', 'RelationField', source)(
+    new Function('migrate', 'Collection', 'BoolField', 'NumberField', 'RelationField', source)(
       migrate,
       Collection,
       BoolField,
+      NumberField,
       RelationField,
     )
     up(app)

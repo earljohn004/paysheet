@@ -27,6 +27,8 @@ export interface Row {
   mode: BillMode
   /** Copied into each new month when mode is "fixed" */
   defaultAmount: number
+  /** Day of the month the bill is due (1-31); absent = no due day */
+  dueDay?: number
   archived?: boolean
 }
 

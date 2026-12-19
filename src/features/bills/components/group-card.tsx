@@ -3,7 +3,7 @@ import styles from '../bills.module.css'
 import { cx } from '@/utils/cx'
 import { ChevronIcon } from '@/components/icons'
 import { NumInput } from '@/components/num-input'
-import { cardInstallments, groupRowIds, isPaid, monthRate, rowAmount, setAmount, setPaid, toSgd } from '@/lib/state'
+import { cardInstallments, dueLabel, groupRowIds, isPaid, monthRate, rowAmount, setAmount, setPaid, toSgd } from '@/lib/state'
 import { curSymbol, fmt, fmtSgd } from '@/utils/format'
 import type { Group, MonthKey, TrackerState, Update } from '@/types/tracker'
 import { isVirtual } from '@/types/tracker'
@@ -104,6 +104,7 @@ export function GroupCard(props: {
           const sub = [!paid && !amt ? 'No amount yet' : '', note, cur === 'PHP' && amt !== 0 ? fmtSgd(toSgd(amt, 'PHP', monthRate(s, month))) : '']
             .filter(Boolean)
             .join(' · ')
+          const due = dueLabel(row?.dueDay, month, new Date(), paid)
           return (
             <li key={id} className={cx(styles.bill, paid && styles.paid, !paid && !amt && styles.idle)}>
               <button className={styles.billToggle} role="checkbox" aria-checked={paid} onClick={() => togglePaid(id)}>
@@ -114,7 +115,15 @@ export function GroupCard(props: {
                 </span>
                 <span className={styles.billText}>
                   <span className={styles.billName}>{virtual ? 'Other installments' : row?.label}</span>
-                  <span className={styles.billSub}>{sub}</span>
+                  <span className={styles.billSub}>
+                    {due.text && (
+                      <span className={due.tone === 'soon' ? styles.dueSoon : due.tone === 'late' ? styles.dueLate : undefined}>
+                        {due.text}
+                      </span>
+                    )}
+                    {due.text && sub && ' · '}
+                    {sub}
+                  </span>
                 </span>
               </button>
               {isCard ? (

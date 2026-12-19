@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  addBill, addGroup, addMonths, addSection, createMonth, currentKey, groupRowIds, initialState, installmentPaidMonths, installmentsOwed, isBlankInstallment, monthSummary,
+  addBill, addGroup, addMonths, addSection, createMonth, currentKey, dueLabel, groupRowIds, initialState, installmentPaidMonths, installmentsOwed, isBlankInstallment, monthSummary,
   moveBill, moveGroup, orderedGroups, removeBill, removeGroup, removeSection, reorderBills, reorderGroups, reorderSections,
   rowAmount, setAmount, setPaid, setRate, syncOpenMonths,
 } from '@/lib/state'
@@ -481,5 +481,38 @@ describe('installment helpers', () => {
     expect(isBlankInstallment(inst({ item: '  ', monthly: 0 }))).toBe(true)
     expect(isBlankInstallment(inst({ item: 'x', monthly: 0 }))).toBe(false)
     expect(isBlankInstallment(inst({ item: '', monthly: 5 }))).toBe(false)
+  })
+})
+
+describe('dueLabel', () => {
+  const today = new Date(2026, 11, 15, 23, 59)
+  it('is empty without a due day', () => {
+    expect(dueLabel(undefined, '2026-12', today, false)).toEqual({ text: '', tone: '' })
+    expect(dueLabel(0, '2026-12', today, false)).toEqual({ text: '', tone: '' })
+  })
+  it('counts days ahead, ignoring time of day', () => {
+    expect(dueLabel(20, '2026-12', today, false)).toEqual({ text: 'Due 20th · in 5 days', tone: '' })
+    expect(dueLabel(18, '2026-12', new Date(2026, 11, 15, 0, 0), false)).toEqual({ text: 'Due 18th · in 3 days', tone: 'soon' })
+    expect(dueLabel(18, '2026-12', today, false).text).toBe('Due 18th · in 3 days')
+  })
+  it('handles tomorrow, today and overdue', () => {
+    expect(dueLabel(16, '2026-12', today, false)).toEqual({ text: 'Due 16th · tomorrow', tone: 'soon' })
+    expect(dueLabel(15, '2026-12', today, false)).toEqual({ text: 'Due 15th · today', tone: 'soon' })
+    expect(dueLabel(14, '2026-12', today, false)).toEqual({ text: 'Due 14th · overdue 1 day', tone: 'late' })
+    expect(dueLabel(6, '2026-12', today, false)).toEqual({ text: 'Due 6th · overdue 9 days', tone: 'late' })
+  })
+  it('shows the date only when paid or in another month', () => {
+    expect(dueLabel(6, '2026-12', today, true)).toEqual({ text: 'Due 6th', tone: '' })
+    expect(dueLabel(6, '2027-01', today, false)).toEqual({ text: 'Due 6th', tone: '' })
+    expect(dueLabel(6, '2026-11', today, false)).toEqual({ text: 'Due 6th', tone: '' })
+  })
+  it('uses the right ordinal suffix', () => {
+    const o = (d: number) => dueLabel(d, '2027-01', today, false).text.replace('Due ', '')
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(o)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st'])
+  })
+  it('clamps to the month length', () => {
+    expect(dueLabel(31, '2027-02', today, false).text).toBe('Due 28th')
+    expect(dueLabel(31, '2028-02', today, false).text).toBe('Due 29th')
+    expect(dueLabel(31, '2027-04', today, false).text).toBe('Due 30th')
   })
 })

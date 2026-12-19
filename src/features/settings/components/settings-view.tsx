@@ -107,6 +107,27 @@ export function SettingsView({ s, update }: { s: TrackerState; update: Update })
                         />
                       </label>
                     )}
+                    <label className={styles.dueDay}>
+                      Due day
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={31}
+                        placeholder="–"
+                        aria-label={`${r.label} due day`}
+                        value={r.dueDay ?? ''}
+                        onChange={(e) =>
+                          update((d) => {
+                            const x = d.rows.find((y) => y.id === r.id)
+                            if (!x) return
+                            const n = Math.round(Number(e.target.value))
+                            if (!e.target.value || !Number.isFinite(n)) delete x.dueDay
+                            else x.dueDay = Math.min(31, Math.max(1, n))
+                          })
+                        }
+                      />
+                    </label>
                     <select
                       aria-label={`Move ${r.label} to`}
                       value={g.id}
