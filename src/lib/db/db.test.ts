@@ -107,6 +107,18 @@ describe('records', () => {
     expect(fromSnapshot(roundTrip(toSnapshot(s)))!.hideTotals).toBe(true)
   })
 
+  it('round-trips a bill due day, and omits it when none', () => {
+    const s = change(initialState(), (d) => {
+      d.rows[0].dueDay = 6
+    })
+    const snap = toSnapshot(s)
+    expect(snap.bills[0].dueDay).toBe(6)
+    expect(snap.bills[1].dueDay).toBe(0)
+    const back = fromSnapshot(roundTrip(snap))!
+    expect(back.rows[0].dueDay).toBe(6)
+    expect('dueDay' in back.rows[1]).toBe(false)
+  })
+
   it('stores money as integer cents', () => {
     let s = initialState()
     s = change(s, (d) => {

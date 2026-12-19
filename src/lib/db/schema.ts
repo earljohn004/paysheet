@@ -34,6 +34,8 @@ export interface BillRow {
   label: string
   mode: 'monthly' | 'fixed' | 'card'
   defaultAmount: number
+  /** 0 = no due day */
+  dueDay: number
   position: number
   archived: boolean
 }
@@ -112,6 +114,7 @@ export const FIELDS: { [K in TableName]: Fields<Snapshot[K][number]> } = {
     label: 'label',
     mode: 'mode',
     defaultAmount: 'default_amount',
+    dueDay: 'due_day',
     position: 'position',
     archived: 'archived',
   },

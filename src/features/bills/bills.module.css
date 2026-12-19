@@ -342,6 +342,17 @@
   border-bottom-color: var(--paid-line);
 }
 
+.due-soon {
+  color: var(--accent);
+  font-weight: 600;
+}
+.due-late {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.bill.paid .due-soon,
+.bill.paid .due-late,
 .bill.paid .bill-sub,
 .bill.paid :global(.amount) :global(.cur) {
   color: var(--paid-muted);

@@ -46,6 +46,7 @@ export function toSnapshot(s: TrackerState): Snapshot {
       label: r.label,
       mode: r.mode,
       defaultAmount: toCents(r.defaultAmount),
+      dueDay: r.dueDay ?? 0,
       position,
       archived: !!r.archived,
     }),
@@ -142,6 +143,7 @@ export function fromSnapshot(snap: Snapshot): TrackerState | null {
       mode: r.mode,
       defaultAmount: fromCents(r.defaultAmount),
       ...(r.archived ? { archived: true } : {}),
+      ...(r.dueDay ? { dueDay: r.dueDay } : {}),
     })),
     installments: byPosition(snap.installments).map<Installment>((i) => ({
       id: str(i.id),
