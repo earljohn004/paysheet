@@ -29,15 +29,31 @@ export function GroupCard(props: {
     return true
   })
 
-  const togglePaid = (id: string) => update((d) => setPaid(d, month, id, !isPaid(s, month, id)))
-
   const allPaid = ids.length > 0 && ids.every((id) => isPaid(s, month, id) || rowAmount(s, month, id) === 0)
   const [open, setOpen] = useState(false)
-  const [marked, setMarked] = useState<string[]>([])
+  // `paid` is the state the action applied; undo restores the opposite.
+  const [undoable, setUndoable] = useState<{ ids: string[]; paid: boolean; label: string } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   const collapsible = filter === 'all' && allPaid
   const collapsed = collapsible && !open
+
+  const offer = (next: NonNullable<typeof undoable>) => {
+    setUndoable(next)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setUndoable(null), 5000)
+  }
+  const togglePaid = (id: string) => {
+    const wasPaid = isPaid(s, month, id)
+    update((d) => setPaid(d, month, id, !wasPaid))
+    if (wasPaid) {
+      const name = isVirtual(id) ? 'Other installments' : s.rows.find((r) => r.id === id)?.label
+      offer({ ids: [id], paid: false, label: `Unmarked ${name}` })
+    } else {
+      clearTimeout(timer.current)
+      setUndoable(null)
+    }
+  }
 
   const markAll = () => {
     const changed = ids.filter((id) => rowAmount(s, month, id) !== 0 && !isPaid(s, month, id))
@@ -45,16 +61,15 @@ export function GroupCard(props: {
     update((d) => {
       for (const id of changed) setPaid(d, month, id, true)
     })
-    setMarked(changed)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setMarked([]), 5000)
+    offer({ ids: changed, paid: true, label: `Marked ${changed.length} paid` })
   }
   const undo = () => {
+    if (!undoable) return
     update((d) => {
-      for (const id of marked) setPaid(d, month, id, false)
+      for (const id of undoable.ids) setPaid(d, month, id, !undoable.paid)
     })
     clearTimeout(timer.current)
-    setMarked([])
+    setUndoable(null)
   }
 
   const headContent = (
@@ -156,9 +171,9 @@ export function GroupCard(props: {
         </div>
       )}
 
-      {marked.length > 0 && (
+      {undoable && (
         <div className={styles.undoBar} role="status">
-          <span>Marked {marked.length} paid</span>
+          <span>{undoable.label}</span>
           <button className="pill" onClick={undo}>
             Undo
           </button>
