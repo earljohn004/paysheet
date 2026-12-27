@@ -2,6 +2,8 @@
 
 A monthly bills tracker in PHP and SGD. Live at https://earljohn004.github.io/paysheet/
 
+[![Demo: tapping a bill's checkbox marks it paid, the row turns dark and the amount left to pay drops to zero](docs/demo/paysheet.gif)](docs/demo/paysheet.mp4)
+
 - Each month is its own entry. Opening a month with no entry asks to create it; the new entry copies
   your bills, "Same every month" amounts, income and rate from Settings and keeps them, so changes
   later don't rewrite history.
