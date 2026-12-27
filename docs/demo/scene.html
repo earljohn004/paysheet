@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<!--
+  Source of the silent 20 s Paysheet demo video (1920x1080), drawn frame by frame by explainer-video.
+  Re-render from the repo root:
+    EXPLAINER=~/.cache/doorlessai/explainer-video   (https://github.com/doorlessai/explainer-video)
+    node $EXPLAINER/core/render/render-video.mjs docs/demo/scene.html --out docs/demo/paysheet.mp4
+    ffmpeg -y -i docs/demo/paysheet.mp4 -vf "fps=20,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" -loop 0 docs/demo/paysheet.gif
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Paysheet demo</title>
+</head>
+<body>
+<script type="module">
+  import { ExplainerStage } from "/core/runtime/stage.js";
+  import { clamp, lerp, lerpColor, Easing } from "/core/runtime/motion.js";
+
+  // Tokens from src/index.css
+  const C = {
+    paper: "#eef1f4", card: "#f9fafb", well: "#eef1f4", ink: "#1c2430", inkSoft: "#3a4554", muted: "#5f6b7a",
+    line: "#dde2e8", lineStrong: "#c3cbd5", accent: "#1f5d4a", paid: "#2b323c", paidLine: "#3c4550",
+    paidText: "#e6eaef", paidMuted: "#a9b3bf", check: "#5fb08f", paidWell: "#37404b",
+  };
+  const BILLS = [
+    { name: "Rent", amt: 1200, due: 3 },
+    { name: "Electricity", amt: 85, due: 8 },
+    { name: "Internet", amt: 40, due: 12 },
+    { name: "Phone", amt: 25, due: 18 },
+    { name: "Insurance", amt: 150, due: 25 },
+  ];
+  const TAPS = [4.8, 9.6, 10.35, 11.1, 11.85]; // tick time of each bill
+  const TOTAL = BILLS.reduce((a, b) => a + b.amt, 0);
+  const sgd = (n) => "S$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // The panel is laid out in app pixels, then scaled by S.
+  const S = 2.3, PW = 420, ROW = 62, NAV = 40, HEAD = 62;
+  const PX = 1824 - PW * S, PY = 76;
+  const CARD_Y = NAV + 6 + HEAD + 8;
+  const ZOOM = 1.65;
+
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+  await new Promise((ok, fail) => { link.onload = ok; link.onerror = fail; document.head.append(link); });
+  await Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 40px Inter`, "Aa0₱‹›▾·")));
+
+  const stage = new ExplainerStage({ id: "paysheet-demo", title: "Paysheet demo", duration: 20, bg: C.paper });
+  const ctx = stage.ctx;
+
+  let moving = false; // sliding text leaves the frame, so QA skips it
+  const ramp = (t, a, b, ease = Easing.easeInOutCubic) => ease(clamp((t - a) / (b - a), 0, 1));
+  const text = (s, x, y, size, o = {}) =>
+    stage.drawText(s, x, y, { size, weight: 400, color: C.ink, baseline: "middle", family: "Inter", decorative: moving, ...o });
+  const width = (s, size, weight) => { ctx.font = `${weight} ${size}px Inter`; return ctx.measureText(s).width; };
+  const box = (x, y, w, h, r, fill, stroke, lw = 1) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  };
+  const rule = (x, y, w, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, 1); };
+  const faded = (a, draw) => { if (a <= 0) return; ctx.save(); ctx.globalAlpha *= a; draw(); ctx.restore(); };
+
+  // Same wording and tones as dueLabel in src/lib/state.ts, with today = 1 January 2027.
+  function due(day, current) {
+    const ord = `${day}${[11, 12, 13].includes(day % 100) ? "th" : ["th", "st", "nd", "rd"][day % 10] ?? "th"}`;
+    if (!current) return { text: `Due ${ord}`, soon: false };
+    const diff = day - 1;
+    return { text: `Due ${ord} · in ${diff} days`, soon: diff <= 3 };
+  }
+
+  // The paid animation of bills.module.css, at half speed. `p` is seconds since the tap.
+  function billRow(bill, y, p, current) {
+    const paid = p >= 0;
+    const bg = ramp(p, 0, 0.4, Easing.easeOutQuad);
+    const mix = (a, b) => lerpColor(a, b, bg);
+    ctx.fillStyle = mix(C.card, C.paid);
+    ctx.fillRect(0, y, PW, ROW);
+
+    const k = p / 0.52;
+    const scale = !paid || k >= 1 ? 1 : k < 0.6 ? lerp(0.85, 1.08, Easing.easeOutQuad(k / 0.6)) : lerp(1.08, 1, Easing.easeOutQuad((k - 0.6) / 0.4));
+    ctx.save();
+    ctx.translate(28, y + ROW / 2);
+    ctx.scale(scale, scale);
+    box(-13, -13, 26, 26, 7, mix(C.card, C.check), mix(C.lineStrong, C.check), 2);
+    const drawn = ramp(p, 0.12, 0.56, Easing.easeOutQuad);
+    if (drawn > 0) {
+      ctx.scale(18 / 24, 18 / 24);
+      ctx.translate(-12, -12);
+      ctx.strokeStyle = C.paid;
+      ctx.lineWidth = 3;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.setLineDash([24, 24]);
+      ctx.lineDashOffset = 24 * (1 - drawn);
+      ctx.stroke(new Path2D("M5 12.5l4.5 4.5L19 7.5"));
+    }
+    ctx.restore();
+
+    text(bill.name, 56, y + 22, 16, { weight: 500, color: mix(C.ink, C.paidText) });
+    const d = due(bill.due, current && !paid);
+    const o = { weight: d.soon ? 600 : 400, color: d.soon ? C.accent : mix(C.muted, C.paidMuted) };
+    text(d.text, 56, y + 42, 12.5, o);
+    text(" · Every month", 56 + width(d.text, 12.5, o.weight), y + 42, 12.5, { color: mix(C.muted, C.paidMuted) });
+
+    // Amount as the app shows it: currency symbol and a number box.
+    box(PW - 112, y + ROW / 2 - 17, 100, 34, 8, mix(C.well, C.paidWell));
+    text(String(bill.amt), PW - 20, y + ROW / 2 + 0.5, 16, { weight: 600, align: "right", color: mix(C.ink, C.paidText) });
+    text("S$", PW - 116, y + ROW / 2 + 0.5, 13, { align: "right", color: mix(C.muted, C.paidMuted) });
+  }
+
+  // Month title, progress block and the card of five bills. `z` (0..1) isolates the first row.
+  function month(title, t, taps, current, z) {
+    const others = 1 - clamp(z * 2.5, 0, 1);
+    faded(others, () => {
+      const half = (width(title, 24, 600) + 6 + width("▾", 13, 400)) / 2;
+      text(title, PW / 2 - half, NAV / 2, 24, { weight: 600 });
+      text("▾", PW / 2 + half, NAV / 2 + 2, 13, { align: "right", color: C.muted });
+      text("‹", PW / 2 - 122, NAV / 2 - 1, 26, { align: "center", color: C.inkSoft });
+      text("›", PW / 2 + 122, NAV / 2 - 1, 26, { align: "center", color: C.inkSoft });
+    });
+
+    const count = taps.filter((at) => t >= at).length;
+    const paidSum = BILLS.reduce((a, b, i) => a + b.amt * ramp(t, taps[i], taps[i] + 0.5), 0);
+    const top = NAV + 6;
+    box(0, top, PW, HEAD, 12, C.card, C.line);
+    text(`${count} of ${BILLS.length} bills paid`, 16, top + 23, 16, { weight: 700 });
+    text(`${sgd(TOTAL - paidSum)} left to pay`, PW - 16, top + 23, 16, { align: "right", color: C.muted });
+    box(16, top + 42, PW - 32, 6, 3, C.line);
+    if (paidSum > 0) box(16, top + 42, (PW - 32) * (paidSum / TOTAL), 6, 3, C.accent);
+
+    const h = ROW * lerp(BILLS.length, 1, z);
+    box(0, CARD_Y, PW, h, 12, C.card, C.line, 2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, CARD_Y, PW, h, 12);
+    ctx.clip();
+    BILLS.forEach((bill, i) => {
+      const y = CARD_Y + i * ROW;
+      faded(i ? others : 1, () => {
+        billRow(bill, y, t - taps[i], current);
+      });
+      if (i < BILLS.length - 1) faded(others, () => rule(0, y + ROW - 1, PW, t >= taps[i] ? C.paidLine : C.line));
+    });
+    ctx.restore();
+  }
+
+  // Soft circle that presses the checkboxes; position and opacity are keyed on time.
+  function finger(t) {
+    const rowY = (i) => CARD_Y + i * ROW + ROW / 2;
+    let x = 28, y, a, pressAt;
+    if (t < 6) {
+      const m = ramp(t, 4.05, 4.68);
+      x = lerp(120, 30, m);
+      y = lerp(rowY(0) + 90, rowY(0) + 3, m);
+      a = ramp(t, 4.05, 4.3) * (1 - ramp(t, 4.86, 5.05));
+      pressAt = TAPS[0];
+    } else {
+      let i = 1;
+      while (i < 4 && t > TAPS[i] + 0.2) i++;
+      const m = ramp(t, TAPS[i] - 0.5, TAPS[i] - 0.12);
+      y = lerp(rowY(i - 1), rowY(i), i === 1 ? 1 : m) + 3;
+      x = i === 1 ? lerp(100, 30, m) : 30;
+      a = ramp(t, 9.15, 9.35) * (1 - ramp(t, 12.0, 12.25));
+      pressAt = TAPS[i];
+    }
+    const press = 1 - 0.22 * ramp(t, pressAt - 0.12, pressAt) * (1 - ramp(t, pressAt, pressAt + 0.16));
+    faded(a, () => {
+      ctx.beginPath();
+      ctx.arc(x, y, 21 * press, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(95, 107, 122, 0.3)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(95, 107, 122, 0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+  }
+
+  function panel(t) {
+    const z = ramp(t, 3.0, 4.0) * (1 - ramp(t, 8.5, 9.2));
+    // Camera: the point between progress block and first row moves to the upper middle and scales up.
+    const fx = PX + (PW * S) / 2, fy = PY + (NAV + 6 + (HEAD + 8 + ROW) / 2) * S;
+    const k = lerp(1, ZOOM, z);
+    ctx.save();
+    ctx.translate(lerp(fx, 960, z), lerp(fy, 490, z));
+    ctx.scale(k, k);
+    ctx.translate(-fx, -fy);
+    ctx.translate(PX, PY);
+    ctx.scale(S, S);
+
+    const slide = ramp(t, 13.5, 14.2);
+    moving = slide > 0 && slide < 1;
+    if (moving) {
+      ctx.beginPath();
+      ctx.rect(-8, -4, PW + 16, 432);
+      ctx.clip();
+    }
+    const away = PW + 24;
+    if (slide < 1) {
+      ctx.save();
+      ctx.translate(-away * slide, 0);
+      month("January 2027", t, TAPS, true, z);
+      ctx.restore();
+    }
+    if (slide > 0) {
+      ctx.save();
+      ctx.translate(away * (1 - slide), 0);
+      month("February 2027", t, BILLS.map(() => 1e9), false, 0);
+      ctx.restore();
+    }
+    moving = false;
+    finger(t);
+    ctx.restore();
+  }
+
+  // One caption at a time: left column beside the panel, or centred under the zoomed row.
+  const caption = (lines, a, x, y, align = "left") =>
+    lines.forEach((line, i) =>
+      text(line, x, y + (i - (lines.length - 1) / 2) * 82, 64, { weight: 600, align, alpha: a, role: "caption" }));
+  function captions(t) {
+    caption(["What needs paying", "this month?"], 1 - ramp(t, 2.8, 3.1), 96, 540);
+    caption(["Tap the box. It's paid."], ramp(t, 3.8, 4.1) * (1 - ramp(t, 8.3, 8.6)), 960, 870, "center");
+    caption(["See what's left", "at a glance"], ramp(t, 9.1, 9.4) * (1 - ramp(t, 13.2, 13.5)), 96, 540);
+    caption(["Next month,", "start fresh"], ramp(t, 14.2, 14.5), 96, 540);
+  }
+
+  // Paths of public/lockup-horizontal.svg (853x256).
+  const MARK = new Path2D("M150 136H210a14 14 0 0 1 14 14V210a14 14 0 0 1-14 14H150a14 14 0 0 1-14-14V150a14 14 0 0 1 14-14Z M150 182l10-10 12 12 30-30 10 10-40 40Z");
+  const WORD = new Path2D("M280.44 172V78.88H316.75Q327.38 78.88 334.81 82.91Q342.25 86.94 346.16 94.03Q350.06 101.12 350.06 110.31Q350.06 119.56 346.09 126.59Q342.12 133.62 334.56 137.59Q327 141.56 316.31 141.56H299.5V172ZM299.5 126.19H313.25Q322 126.19 326.19 121.75Q330.38 117.31 330.38 110.31Q330.38 103.25 326.19 98.94Q322 94.62 313.19 94.62H299.5ZM379.44 173.38Q369.44 173.38 362.81 168.09Q356.19 162.81 356.19 152.44Q356.19 144.62 359.94 140.19Q363.69 135.75 369.69 133.69Q375.69 131.62 382.56 131Q391.56 130.12 395.53 129.16Q399.5 128.19 399.5 124.75V124.44Q399.5 120 396.66 117.56Q393.81 115.12 388.56 115.12Q383.12 115.12 379.81 117.47Q376.5 119.81 375.38 123.19L358.19 120.31Q360.88 111.25 368.91 106.25Q376.94 101.25 388.62 101.25Q396.12 101.25 402.91 103.62Q409.69 106 413.97 111.22Q418.25 116.44 418.25 124.94V172H400.5V162.31H399.88Q397.31 167.19 392.25 170.28Q387.19 173.38 379.44 173.38ZM384.75 160.19Q391.31 160.19 395.47 156.38Q399.62 152.56 399.62 147V139.44Q398.5 140.25 395.97 140.84Q393.44 141.44 390.62 141.91Q387.81 142.38 385.75 142.62Q380.56 143.38 377.38 145.56Q374.19 147.75 374.19 151.94Q374.19 156 377.16 158.09Q380.12 160.19 384.75 160.19ZM430.75 196.75 435.06 182.62 437.38 183.19Q443.06 184.75 446.69 182.97Q450.31 181.19 450.94 175.94L451.44 172.19L425.19 102.12H445.12L456.88 138.38Q458.31 142.94 459.31 147.47Q460.31 152 461.31 156.62Q462.44 151.94 463.66 147.41Q464.88 142.88 466.38 138.38L478.62 102.12H498.31L468.62 180.25Q465.44 188.69 459.47 193.66Q453.5 198.62 443 198.62Q439.25 198.62 436 198.09Q432.75 197.56 430.75 196.75ZM533.06 173.38Q520.44 173.38 512.22 168Q504 162.62 502.19 152.88L519.62 149.88Q522.31 159.62 533.62 159.62Q539 159.62 542.09 157.59Q545.19 155.56 545.19 152.44Q545.19 147.12 536.19 145.25L524.12 142.75Q504 138.62 504 122.94Q504 112.88 512.06 107.06Q520.12 101.25 533.38 101.25Q545.81 101.25 553.19 106.31Q560.56 111.38 562.5 119.88L545.88 122.81Q544.75 119.25 541.75 116.97Q538.75 114.69 533.62 114.69Q529 114.69 525.88 116.66Q522.75 118.62 522.75 121.75Q522.75 124.38 524.78 126.22Q526.81 128.06 531.75 129.06L544.31 131.56Q564.31 135.62 564.31 150.44Q564.31 157.31 560.31 162.47Q556.31 167.62 549.25 170.5Q542.19 173.38 533.06 173.38ZM592.75 131.56V172H574V78.88H592.38V115.5Q595.44 108.69 600.69 104.97Q605.94 101.25 613.69 101.25Q624.56 101.25 631.16 108.25Q637.75 115.25 637.75 127.56V172H618.94V130.81Q618.94 124.31 615.59 120.62Q612.25 116.94 606.31 116.94Q600.31 116.94 596.53 120.78Q592.75 124.62 592.75 131.56ZM682.25 173.38Q671.56 173.38 663.81 169Q656.06 164.62 651.91 156.56Q647.75 148.5 647.75 137.44Q647.75 126.62 651.91 118.5Q656.06 110.38 663.59 105.81Q671.12 101.25 681.31 101.25Q690.44 101.25 697.88 105.12Q705.31 109 709.72 116.88Q714.12 124.75 714.12 136.69V141.94H666.31Q666.62 150.5 671.06 154.88Q675.5 159.25 682.56 159.25Q687.5 159.25 691.03 157.16Q694.56 155.06 696.06 151L713.06 154.19Q710.5 162.88 702.47 168.12Q694.44 173.38 682.25 173.38ZM666.44 130.19H696.06Q695.38 123.38 691.69 119.38Q688 115.38 681.5 115.38Q674.75 115.38 670.88 119.53Q667 123.69 666.44 130.19ZM755.5 173.38Q744.81 173.38 737.06 169Q729.31 164.62 725.16 156.56Q721 148.5 721 137.44Q721 126.62 725.16 118.5Q729.31 110.38 736.84 105.81Q744.38 101.25 754.56 101.25Q763.69 101.25 771.12 105.12Q778.56 109 782.97 116.88Q787.38 124.75 787.38 136.69V141.94H739.56Q739.88 150.5 744.31 154.88Q748.75 159.25 755.81 159.25Q760.75 159.25 764.28 157.16Q767.81 155.06 769.31 151L786.31 154.19Q783.75 162.88 775.72 168.12Q767.69 173.38 755.5 173.38ZM739.69 130.19H769.31Q768.62 123.38 764.94 119.38Q761.25 115.38 754.75 115.38Q748 115.38 744.12 119.53Q740.25 123.69 739.69 130.19ZM831.88 102.12V116.44H818.81V151.56Q818.81 158.06 825.19 158.06Q826.25 158.06 828.16 157.78Q830.06 157.5 831.12 157.25L833.81 171.31Q830.69 172.25 827.59 172.62Q824.5 173 821.69 173Q811.19 173 805.62 167.91Q800.06 162.81 800.06 153.19V116.44H790.44V102.12H800.06V85.5H818.81V102.12Z");
+  function endCard() {
+    const k = 0.94;
+    ctx.save();
+    ctx.translate(960 - (853 * k) / 2, 210);
+    ctx.scale(k, k);
+    ctx.strokeStyle = ctx.fillStyle = C.accent;
+    ctx.lineWidth = 12;
+    for (const [x, y] of [[38, 38], [142, 38], [38, 142]]) { ctx.beginPath(); ctx.roundRect(x, y, 76, 76, 14); ctx.stroke(); }
+    ctx.fill(MARK, "evenodd");
+    ctx.fillStyle = C.ink;
+    ctx.fill(WORD);
+    ctx.restore();
+    text("Simple monthly bill tracking", 960, 582, 52, { weight: 500, align: "center", color: C.inkSoft });
+    text("earljohn004.github.io/paysheet", 960, 684, 44, { weight: 600, align: "center", color: C.accent });
+  }
+
+  stage.start((t) => {
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(0, 0, 1920, 1080);
+    const out = ramp(t, 16.7, 17.0);
+    if (out < 1) faded(1 - out, () => { panel(t); captions(t); });
+    faded(ramp(t, 17.0, 17.35), endCard);
+  });
+</script>
+</body>
+</html>
